@@ -1,0 +1,1 @@
+Task: Implement DurableRunner pause and resume. Files: agency_sdk/adk/durable.py (pending_calls, _create_requests, _answers, resume, AWAITING/FAILED handling), test_adk_durable.py TS-16 seeding made realistic. Why: Phase 5 — HITL with continued execution, answers only from the comand-verified human.
