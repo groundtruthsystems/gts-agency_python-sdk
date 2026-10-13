@@ -1,0 +1,1 @@
+Task: Build the contract fake vault and scripted fake LLM. Files: agency_sdk/test/adk_fakes.py, agency_sdk/test/adk_llm_fakes.py. Verified: 3-step scripted run counts each step once; file-backed fake shares scoped state across instances.
