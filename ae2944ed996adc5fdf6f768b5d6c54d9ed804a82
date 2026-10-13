@@ -1,0 +1,3 @@
+Phase 6 verification report
+Automated: pytest -> all passed; mypy strict/black/bandit clean. TS-46 PASS.
+Manual verification: DEFERRED by the user until the backend track ships (2026-10-12): run examples/quick_gts_session_service.py and examples/quick_durable_hitl.py all against local comand.
