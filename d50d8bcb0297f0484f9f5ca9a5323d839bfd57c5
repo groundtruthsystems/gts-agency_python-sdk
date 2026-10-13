@@ -1,0 +1,1 @@
+Phase 7 task 1: full offline re-run. pytest 504 passed (96% total; adk modules 88-96%); mypy strict, black, bandit clean; pip check clean with [dev,observability,adk]. TS-31 PASS after fixing RunOutcome repr (found by the sweep). Every offline scenario in test-plan.md has passed in its phase run and again here.
