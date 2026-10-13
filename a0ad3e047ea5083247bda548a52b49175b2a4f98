@@ -1,0 +1,1 @@
+Phase 6 scenario results: TS-46 PASS — the marked README quick-start block executes (durable run completes), quick_gts_session_service.run_example reads back exactly, quick_durable_hitl run/answer/resume completes with responder recorded.
