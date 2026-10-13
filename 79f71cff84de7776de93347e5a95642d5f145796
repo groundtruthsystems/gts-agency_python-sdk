@@ -1,0 +1,3 @@
+Task: Record the [adk] extra in tech-stack.md
+Files: .ai/sebenza/tech-stack.md
+Why: workflow requires tech-stack changes to be documented before implementation; adds google-adk>=2.11,<3 as a lazy optional extra and the agency_sdk/adk architecture note.
