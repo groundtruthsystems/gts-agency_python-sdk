@@ -1,0 +1,1 @@
+Task: Write docs/adk_sessions.md and the README quick-start. Files: docs/adk_sessions.md (new), README.md ([adk] install, delegate entries, marked quick-start block). Why: FR-22; the long-running-tool-returns-None rule from the spike is called out.
