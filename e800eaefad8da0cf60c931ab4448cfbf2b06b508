@@ -1,0 +1,3 @@
+Task: Spike ADK resumability invocation_id with a fake LLM
+Files: pyproject.toml, docs/agent_vault_gap_analysis.md
+Result: (1) pause on LongRunningFunctionTool only when func returns None; (2) FunctionResponse new_message resumes same invocation_id, completed step not re-run; (3) killed-after-step run resumes via run_async(invocation_id=...) without repeating the step. Env: uv venv py3.12, [dev,observability,adk], pip check clean (OTel 1.42.1).
