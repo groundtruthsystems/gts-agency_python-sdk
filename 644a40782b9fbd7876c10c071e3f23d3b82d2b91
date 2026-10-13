@@ -1,0 +1,1 @@
+Phase 7 task 2 run (2026-10-12): pytest -m integration -> 7 skipped: local comand not configured (no AGENCY_* env) and the Agent Vault contract is owned by the unbuilt backend track agent_vault_backend_20261012. TS-10, TS-20, TS-25, TS-40, TS-54, TS-56, TS-64, TS-65 recorded BLOCKED (not passed). User deferred verification until the backend ships.
