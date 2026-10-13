@@ -1,0 +1,1 @@
+Task: Write the two examples. Files: examples/quick_gts_session_service.py, examples/quick_durable_hitl.py. Sanity-run against FakeControlPlane: both complete.
