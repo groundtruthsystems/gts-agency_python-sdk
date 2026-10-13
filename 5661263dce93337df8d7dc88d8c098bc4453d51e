@@ -1,0 +1,1 @@
+Phase 1 scenario results: TS-33 PASS, TS-37 PASS, TS-44 PASS (existing vault/session/template/base wire tests unchanged), TS-45 PASS (connection retried, read timeout + 5xx not retried, conditional writes opt in; VaultStore 10s default asserted in phase 2), TS-47 PASS, TS-60 PASS, TS-62 PASS. Command: .venv/bin/python -m pytest -q (393 passed).
