@@ -1,0 +1,1 @@
+Task: Write tests for vault client, base client and credentials extensions (Red). Files: test_session_vault_versioned.py (new), test_base_client.py, test_credentials.py. Why: pin the Agent Vault contract items 1-4 and the additive core changes before implementation.
