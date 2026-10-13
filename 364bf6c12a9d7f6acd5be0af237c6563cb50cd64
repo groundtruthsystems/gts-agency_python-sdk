@@ -1,0 +1,1 @@
+Phase 5 scenario results: all 14 PASS. TS-24: process 1 pauses and exits, the answer is recorded in the shared fake comand, process 2 resume() finishes with the answer and every tool counted once. TS-70 also covered at the delegate level (403 -> HitlNotAuthorised). Flake check x3.
