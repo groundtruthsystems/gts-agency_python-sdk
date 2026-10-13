@@ -1,0 +1,1 @@
+Task: Write tests for VaultStore and the record codec (Red). Files: agency_sdk/test/adk_fakes.py (FakeVault), agency_sdk/test/test_adk_store.py. Covers TS-07, TS-13, TS-32, TS-35, TS-36, TS-45 (store timeout), TS-55, TS-58, TS-59, TS-61.
