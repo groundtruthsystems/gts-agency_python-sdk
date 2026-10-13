@@ -1,0 +1,1 @@
+Task: Write tests for session and templates client extensions (Red). File: test_session_lookup_and_register.py. Covers TS-33, TS-37, TS-47, TS-62 plus register-by-name and duplicate-correlation 409.
