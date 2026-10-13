@@ -1,0 +1,1 @@
+Task: Implement GtsSessionService and the gts:// factory. Files: agency_sdk/adk/session_service.py, agency_sdk/adk/__init__.py exports, _store.py short-page listing; TS-68 test adjusted to create-time fail-closed (create reads scopes before any write, like InMemory's merged state). Why: Phase 3 — configuration-only swap for InMemorySessionService.
