@@ -1,0 +1,1 @@
+Phase 2 scenario results: TS-07 PASS (head and event legs), TS-13 PASS, TS-32 PASS, TS-35 PASS (typed decode error + no pickle/marshal/eval/exec in agency_sdk/adk), TS-36 PASS, TS-55 PASS (256x3 bytes + set field round-trip), TS-58 PASS (cycle and truncation, both read paths), TS-59 PASS (peak in-flight 1<n<=8), TS-61 PASS; TS-45 store leg PASS. Flake check: TS-59/61 x3.
