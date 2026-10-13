@@ -1,0 +1,1 @@
+Task: Write tests for DurableRunner run and resume selection (Red). Files: test_adk_durable.py, adk_proc.py (durable SIGKILL command), adk_llm_fakes.py (LLM call counter, pre-step hook). Covers TS-16,17,18,19,21,48,49,50,51,52,69,71.
