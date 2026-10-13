@@ -1,0 +1,4 @@
+Phase 4 verification report
+Automated: pytest agency_sdk/test/ -> 474 passed; mypy strict/black/bandit clean.
+Scenarios: TS-16,17,18,19,21,48,49,50,51,52,69,71 PASS.
+Manual verification: DEFERRED by the user until the backend track ships (2026-10-12).
