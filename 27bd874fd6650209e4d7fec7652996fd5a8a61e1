@@ -1,0 +1,1 @@
+Task: Implement DurableRunner run path. Files: agency_sdk/adk/durable.py (new), errors.py, session_service.py (sessions/store accessors, correlation label on adopt), __init__ exports. Why: Phase 4 durable execution; completed steps are never repeated because ADK resumes the unfinished invocation from its last committed event.
