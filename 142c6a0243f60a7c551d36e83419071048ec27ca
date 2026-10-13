@@ -1,0 +1,1 @@
+Task: Implement vault client, base client and credentials extensions. Files: session_vault_client.py, session_vault_dto.py (VaultScope, version), base_client.py (timeout=), credentials.py (locked refresh). Why: Agent Vault contract items 1-4 and the to_thread token race. All additive; existing wire bytes unchanged.
