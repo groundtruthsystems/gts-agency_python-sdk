@@ -1,0 +1,1 @@
+Task: Implement AgencySessionHitlClient and DTOs. Files: delegates/session_hitl_client.py, delegates/session_hitl_dto.py, client.py (session_hitl accessor). Why: contract item 6 — HITL is a comand resource so identity, dedup and expiry are server-owned.
