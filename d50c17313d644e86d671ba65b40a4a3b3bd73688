@@ -1,0 +1,1 @@
+Task: Implement VaultStore and the record codec. Files: agency_sdk/adk/{__init__,errors,_records,_store}.py, session_vault_client.py (timeout=). Why: Phase 2 of the design — the single async seam and the commit protocol every later phase builds on.
