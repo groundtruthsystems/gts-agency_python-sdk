@@ -1,0 +1,1 @@
+Phase 4 scenario results: all 12 PASS. TS-19: child process SIGKILLed (rc -9) as step 4 starts after steps 1-3 committed; a new process with the same correlation id finishes with every step counter exactly 1 and one session. TS-17: barrier at the head commit, one completed / one conflict, one lineage. Flake check TS-17/TS-19 x3.
