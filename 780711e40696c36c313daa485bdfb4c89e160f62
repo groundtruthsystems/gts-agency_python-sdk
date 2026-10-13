@@ -1,0 +1,4 @@
+Phase 2 verification report
+Automated: .venv/bin/python -m pytest agency_sdk/test/ -q --cov=agency_sdk -> 428 passed, 96% total; mypy strict, black, bandit clean.
+Scenarios: TS-07, TS-13, TS-32, TS-35, TS-36, TS-55, TS-58, TS-59, TS-61 PASS (+ TS-45 store leg).
+Manual verification: DEFERRED by the user until the backend track (agent_vault_backend_20261012) ships ('Carry on I will verify once backend is done', 2026-10-12). Proposed steps recorded in the session: targeted pytest of test_adk_store.py; lazy-import check.
