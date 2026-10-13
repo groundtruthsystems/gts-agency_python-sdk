@@ -1,0 +1,1 @@
+Task: Update CLAUDE.md delegate notes. Eleven delegates; session_vault/session/session_templates additions; new session_hitl delegate; ADK sessions section with the load-bearing rules (sole commit point, model_validate_json, StaleSessionError, PHI-free failure record, long-running tools return None).
