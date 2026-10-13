@@ -1,0 +1,1 @@
+Phase 3 scenario results: all 19 PASS (TS-01 parity with InMemorySessionService; TS-09 cross-process byte-identical read-back of bytes/sets/floats/None/state; TS-41 one winner of 5, no lost events; TS-43 checkpoint=2 PUTs, hydrate=head+1 list+N GETs+2 scoped). Flake check: TS-09/TS-41 x3.
