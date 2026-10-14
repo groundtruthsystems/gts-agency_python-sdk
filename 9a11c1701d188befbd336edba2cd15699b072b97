@@ -1,7 +1,0 @@
-Phase 7 checkpoint — Final verification
-
-Automated (2026-10-14): 504 passed / 7 integration deselected, mypy strict clean (41 files), black clean.
-Integration (user-verified against local comand after agent_vault_backend_20261012 shipped):
-TS-10, TS-20, TS-25, TS-40, TS-54, TS-56, TS-64, TS-65 and the checkpoint/hydrate latency benchmark.
-Deferred manual verifications of phases 2-6 likewise confirmed by the user.
-All 71 test-plan scenarios now passed.
