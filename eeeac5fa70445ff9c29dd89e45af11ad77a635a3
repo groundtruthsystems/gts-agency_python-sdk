@@ -1,0 +1,1 @@
+Track sangoma_sdk_graph_discovery_20261114 phase-3 tasks 1-2. Files: agency_sdk/test/adk_fakes.py, agency_sdk/test/test_adk_fakes_graphs.py (new), agency_sdk/delegates/graphs_client.py (check_subgraph_args extracted). Red: ImportError FakeGraphs. Green: 7 parity tests; full suite 608 passed; mypy/black clean; FakeGraphs 100% line coverage.
