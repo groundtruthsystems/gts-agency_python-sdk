@@ -1,0 +1,1 @@
+Phase 1 verification: .venv/bin/pytest -q -> 525 passed; mypy strict clean; graphs_dto 100% coverage; TS-20 passed. Manual check (repr hides config) demonstrated. Operator: 'Do it all I will verify at the end' - manual verification deferred to end of track.
