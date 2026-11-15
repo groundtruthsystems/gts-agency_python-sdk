@@ -1,0 +1,1 @@
+Phase 3 verification: .venv/bin/pytest -q -> 608 passed; mypy/black clean; TS-22..TS-24 passed. Manual verification deferred to end of track per operator.
