@@ -1,0 +1,4 @@
+Track sangoma_sdk_graph_discovery_20261114, phase-1 tasks 1-2 (tests + implementation, one commit to keep every commit green).
+Files: agency_sdk/delegates/graphs_dto.py (new), agency_sdk/test/test_graphs_dto.py (new).
+Why: typed, secret-safe DTOs and the two control-flow exceptions the graphs delegate and fakes build on.
+Red: ModuleNotFoundError before implementation. Green: 21 passed; full suite 525 passed; mypy strict clean; graphs_dto coverage 100%.
