@@ -1,0 +1,3 @@
+Track sangoma_sdk_graph_discovery_20261114 phase-2 tasks 1-6 (tests + implementation for list, condition_subgraph, facade/exports; one commit).
+Files: agency_sdk/delegates/graphs_client.py (new), agency_sdk/test/test_graphs_client.py (new), agency_sdk/client.py, agency_sdk/__init__.py, agency_sdk/test/test_client_facade.py.
+Red: ModuleNotFoundError. Green: 88 new/updated tests; full suite 601 passed; mypy strict clean; black clean; graphs_client+graphs_dto coverage 100%.
