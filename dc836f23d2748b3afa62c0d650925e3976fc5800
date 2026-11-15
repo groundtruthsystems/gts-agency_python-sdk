@@ -1,0 +1,1 @@
+Track sangoma_sdk_graph_discovery_20261114 phase-5 task 3: version 0.0.2rc3 -> 0.0.2rc4 so gts-sangoma-agent can pin the graphs() delegate. Not tagged: publishing (v* tag push) is left to the maintainer.
