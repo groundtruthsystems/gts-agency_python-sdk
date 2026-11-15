@@ -1,0 +1,1 @@
+Phase 2 verification: .venv/bin/pytest -q -> 601 passed; mypy strict and black clean; coverage 100% on graphs_client/graphs_dto. Scenarios TS-01..TS-19, TS-21, TS-32 passed. Manual verification deferred to end of track per operator.
