@@ -1,0 +1,3 @@
+Phase 4 verification report (Final verification and release gate).
+Automated: offline suite 585 passed (2 pre-existing OTel exporter failures, identical on main 0ecdc1d); graphs modules 100% covered; mypy/black/bandit clean. Live: pytest -m integration test_contract_graphs.py against the local stack with gts-agency cf1d53a3 -> 8 passed (after fixing the smoke's catalogue code to medical_ontology).
+Manual verification: deferred to the end-of-track report (user preference).
