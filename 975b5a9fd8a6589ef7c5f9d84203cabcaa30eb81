@@ -1,0 +1,3 @@
+Task phase-1-task-4: Implement paged AgencyGraphsClient.list.
+Files: agency_sdk/delegates/graphs_client.py.
+Why: match comand's paged GET /api/knowledge-graphs (cf1d53a3). Values are sent as strings like o, per the other delegates. Negative values reach the server and its 500 surfaces as requests.HTTPError.
