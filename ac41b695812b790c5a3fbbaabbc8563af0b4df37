@@ -1,0 +1,4 @@
+Phase 1 verification report (Contract gate, DTO and client).
+Automated: .venv/bin/python -m pytest agency_sdk/test/test_graphs_client.py agency_sdk/test/test_graphs_dto.py -> 55 passed; mypy agency_sdk/ clean; black clean; bandit clean.
+Contract gate: gts-agency origin/master cf1d53a3 (#175) matches handover §2.
+Manual verification: deferred to the end-of-track report (user preference).
