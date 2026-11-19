@@ -1,0 +1,1 @@
+Fix found by the live contract smoke (phase-4-task-2): test_contract_graphs asserted code 'medical-ontology'; comand's code is 'medical_ontology' (crates/comand/src/model/organisation_knowledge_graph.rs, unchanged since #43). Test and docs only; no SDK code change.
