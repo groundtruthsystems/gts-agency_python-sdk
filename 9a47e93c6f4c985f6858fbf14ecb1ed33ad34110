@@ -1,0 +1,3 @@
+Phase 2 verification report (FakeGraphs parity).
+Automated: pytest test_adk_fakes_graphs.py test_client_facade.py -> 31 passed; full suite 581 passed / 2 pre-existing OTel failures (also fail on main 0ecdc1d); mypy, black clean.
+Manual verification: deferred to the end-of-track report (user preference).
