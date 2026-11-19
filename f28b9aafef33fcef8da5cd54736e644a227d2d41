@@ -1,0 +1,3 @@
+Task phase-3-task-2: Update docs/graphs.md and CLAUDE.md.
+Files: docs/graphs.md, CLAUDE.md.
+Why: page/size usage, metadata, defaults, a walk example that stops on total or an empty page, the no-snapshot caveat, bounded-size advice and the breaking note; CLAUDE.md drops 'not paged'.
