@@ -1,0 +1,3 @@
+Task phase-3-task-1: Write failing docs tests.
+Files: agency_sdk/test/test_graphs_docs.py.
+Why: docs must carry page/size usage, metadata, server defaults, the no-snapshot caveat, bounded-size advice (T-2) and a walk that stops on total or an empty page; CLAUDE.md must drop 'not paged'. 6 red.
