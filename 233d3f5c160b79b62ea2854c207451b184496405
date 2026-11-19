@@ -1,0 +1,3 @@
+Task phase-1-task-3: Implement KnowledgeGraphList.page.
+Files: agency_sdk/delegates/graphs_dto.py, agency_sdk/test/test_graphs_dto.py (black).
+Why: the endpoint returns the standard PagedResult; reusing domain.Page (not the datasets_dto duplicate) keeps one paging type (NFR-01). KnowledgeGraphEntry unchanged.
