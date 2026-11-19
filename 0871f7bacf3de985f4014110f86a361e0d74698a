@@ -1,0 +1,3 @@
+Task phase-1-task-2: Write failing DTO and client tests.
+Files: agency_sdk/test/kg_paging_sim.py (new), test_graphs_client.py, test_graphs_dto.py.
+Why: TDD red phase for the paged knowledge-graph list; the simulator mirrors comand page_entries so client tests exercise real paging rules offline. 36 tests red before implementation.
