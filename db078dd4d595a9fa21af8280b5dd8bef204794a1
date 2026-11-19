@@ -1,0 +1,3 @@
+Task phase-3-task-3: Breaking changelog, version and contract smoke.
+Files: CHANGE_LOG.md, pyproject.toml (0.0.3rc1), agency_sdk/test/test_contract_graphs.py.
+Why: operator answers — 0.0.3rc1, coordinated breaking release with no fallback stated in the changelog; the live smoke is a manual pre-publish check (TS-21/22/35).
