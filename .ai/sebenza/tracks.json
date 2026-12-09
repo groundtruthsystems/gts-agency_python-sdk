@@ -21,7 +21,7 @@
         "branch": "factory/gts-agency-python-sdk-c25930"
       },
       "created_at": "2026-12-08T22:45:00Z",
-      "updated_at": "2026-12-09T15:18:37Z",
+      "updated_at": "2026-12-09T15:34:16Z",
       "design_path": "./tracks/distributed_locks_20261208/design.md",
       "test_plan_path": "./tracks/distributed_locks_20261208/test-plan.md",
       "phases_summary": [
@@ -52,8 +52,8 @@
         {
           "id": "phase-4",
           "name": "Integration against comand (gts-local-environment)",
-          "status": "blocked",
-          "blocked_reason": "Integration: TS-30, 31, 32, 34, 35, 36, 38, 40 passed against local comand (org 2). TS-33 (token survives a comand-only restart) is skipped: no LOCKS_COMAND_RESTART_CMD, and comand is the operator's local process. P0 scenarios may not be skipped."
+          "status": "doing",
+          "blocked_reason": null
         },
         {
           "id": "phase-5",
@@ -64,15 +64,15 @@
       ],
       "progress": {
         "total_tasks": 26,
-        "completed_tasks": 22,
-        "percentage": 85
+        "completed_tasks": 23,
+        "percentage": 88
       },
       "spec_path": "./tracks/distributed_locks_20261208/spec.md",
       "plan_path": "./tracks/distributed_locks_20261208/plan.json",
       "current_phase_id": "phase-4",
       "request": {
         "request_id": "01M9DKZ207NAWDDB5E0CFEMFNJ",
-        "status": "open",
+        "status": "resolved",
         "raised_at": "2026-12-09T14:40:19Z"
       }
     }

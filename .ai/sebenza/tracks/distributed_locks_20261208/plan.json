@@ -363,7 +363,7 @@
           "id": "phase-4-task-2",
           "name": "Execute integration scenarios",
           "description": "Run the integration suite against the sibling comand build with comand-proxy; no P0 may be skipped.",
-          "status": "blocked",
+          "status": "done",
           "test_scenarios": [
             "TS-30",
             "TS-31",
@@ -379,12 +379,13 @@
             "phase-4-task-1",
             "phase-3a-task-7"
           ],
-          "blocked_reason": "Integration: TS-30, 31, 32, 34, 35, 36, 38, 40 passed against local comand (org 2). TS-33 (token survives a comand-only restart) is skipped: no LOCKS_COMAND_RESTART_CMD, and comand is the operator's local process. P0 scenarios may not be skipped.",
+          "blocked_reason": null,
           "request": {
             "request_id": "01M9DP55KSDM960WWGW5N06Z21",
             "status": "open",
             "raised_at": "2026-12-09T15:18:37Z"
-          }
+          },
+          "commit_sha": "c0ce421"
         },
         {
           "id": "phase-4-task-3",
@@ -393,11 +394,11 @@
           "status": "backlog"
         }
       ],
-      "status": "blocked",
-      "blocked_reason": "Integration: TS-30, 31, 32, 34, 35, 36, 38, 40 passed against local comand (org 2). TS-33 (token survives a comand-only restart) is skipped: no LOCKS_COMAND_RESTART_CMD, and comand is the operator's local process. P0 scenarios may not be skipped.",
+      "status": "doing",
+      "blocked_reason": null,
       "request": {
         "request_id": "01M9DKG3RA9WR5FFZT13Z1P6XH",
-        "status": "open",
+        "status": "resolved",
         "raised_at": "2026-12-09T14:32:10Z"
       }
     },
