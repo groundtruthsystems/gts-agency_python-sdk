@@ -206,7 +206,7 @@
     {
       "id": "phase-3a",
       "name": "Conform to the frozen comand contract",
-      "status": "doing",
+      "status": "done",
       "blocked_reason": null,
       "tasks": [
         {
@@ -335,12 +335,14 @@
           "id": "phase-3a-task-7",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md: phase verification and checkpoint.",
-          "status": "doing",
+          "status": "done",
           "depends_on": [
             "phase-3a-task-6"
-          ]
+          ],
+          "commit_sha": "bd52d09"
         }
-      ]
+      ],
+      "checkpoint_sha": "bd52d09"
     },
     {
       "id": "phase-4",

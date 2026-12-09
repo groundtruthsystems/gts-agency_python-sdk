@@ -46,7 +46,7 @@
         {
           "id": "phase-3a",
           "name": "Conform to the frozen comand contract",
-          "status": "doing",
+          "status": "done",
           "blocked_reason": null
         },
         {
@@ -64,12 +64,12 @@
       ],
       "progress": {
         "total_tasks": 26,
-        "completed_tasks": 21,
-        "percentage": 81
+        "completed_tasks": 22,
+        "percentage": 85
       },
       "spec_path": "./tracks/distributed_locks_20261208/spec.md",
       "plan_path": "./tracks/distributed_locks_20261208/plan.json",
-      "current_phase_id": "phase-3a",
+      "current_phase_id": "phase-4",
       "request": {
         "request_id": "01M9DKZ207NAWDDB5E0CFEMFNJ",
         "status": "open",
