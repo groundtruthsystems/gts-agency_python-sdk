@@ -58,14 +58,14 @@
         {
           "id": "phase-5",
           "name": "Final verification",
-          "status": "doing",
+          "status": "done",
           "blocked_reason": null
         }
       ],
       "progress": {
         "total_tasks": 26,
-        "completed_tasks": 25,
-        "percentage": 96
+        "completed_tasks": 26,
+        "percentage": 100
       },
       "spec_path": "./tracks/distributed_locks_20261208/spec.md",
       "plan_path": "./tracks/distributed_locks_20261208/plan.json",

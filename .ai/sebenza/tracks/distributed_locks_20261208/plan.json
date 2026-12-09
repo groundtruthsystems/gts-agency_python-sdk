@@ -467,11 +467,13 @@
           "id": "phase-5-task-2",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md: phase verification and checkpoint.",
-          "status": "doing"
+          "status": "done",
+          "commit_sha": "7170893"
         }
       ],
-      "status": "doing",
-      "blocked_reason": null
+      "status": "done",
+      "blocked_reason": null,
+      "checkpoint_sha": "7170893"
     }
   ]
 }
