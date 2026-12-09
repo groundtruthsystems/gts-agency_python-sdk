@@ -1,16 +1,16 @@
-"""Lock contract fixtures (offline) and integration scenarios against a local comand (``pytest -m integration``).
+"""Integration scenarios against a local comand (``pytest -m integration``): TS-30..TS-36, TS-38, TS-40.
 
-Offline: every JSON file in ``fixtures/locks/`` is replayed through ``LocksClient`` and must produce its
-``expect``ed outcome (TS-36 guard for design OQ-1/OQ-4). Hand-written files say ``provisional`` in their
-provenance; ``LOCKS_CAPTURE_FIXTURES=1`` on an integration run overwrites the reachable ones with captured,
-scrubbed replies.
+A session probe skips the whole suite, naming the gap, while comand does not serve ``/api/structures/locks``; a
+skipped scenario is blocked, never passed. A lost reply is injected in-process: the request reaches comand and
+the reply is discarded, which is what comand-proxy's drop-after-commit does. TS-36 checks live reply shapes
+against the pinned copy of comand's own contract fixture (``fixtures/locks/structures_locks_contract.json``);
+``LOCKS_CAPTURE_FIXTURES=1`` also writes the scrubbed live replies to ``LOCKS_CAPTURE_DIR`` (default: a pytest
+temporary directory) for diagnosis only, never over the pinned fixture.
 
-Integration (TS-30..TS-36, TS-38, TS-40): a session probe skips the whole suite, naming the gap, while comand
-does not serve ``/api/structures/locks``; a skipped scenario is blocked, never passed. A lost reply is
-injected in-process: the request reaches comand and the reply is discarded, which is what comand-proxy's
-drop-after-commit does. Environment: ``AGENCY_AUTH_URL``, ``AGENCY_API_URL``, ``AGENCY_CLIENT_ID``,
-``AGENCY_CLIENT_SECRET``; for TS-33 ``LOCKS_COMAND_RESTART_CMD`` (restarts comand only, Redis keeps running)
-and optional ``LOCKS_COMAND_READY_TIMEOUT`` seconds (default 120).
+Environment: ``AGENCY_AUTH_URL``, ``AGENCY_API_URL``, ``AGENCY_CLIENT_ID``, ``AGENCY_CLIENT_SECRET``,
+``AGENCY_ORG_ID`` (default 2; the service account needs comand's datastructures role there); for TS-33
+``LOCKS_COMAND_RESTART_CMD`` (restarts comand only, Redis keeps running) and optional
+``LOCKS_COMAND_READY_TIMEOUT`` seconds (default 120).
 """
 
 import json
@@ -22,6 +22,7 @@ import threading
 import time
 import uuid
 from datetime import timedelta
+from typing import Any
 
 import pytest
 import requests
@@ -29,69 +30,18 @@ import requests
 from agency_sdk.delegates import locks_dto
 from agency_sdk.delegates.locks_client import LocksClient
 from agency_sdk.delegates.locks_dto import AcquireResult, LockError, LockLeaseEnded, LockValidationError
-from agency_sdk.test.conftest import StubResponse
 
-FIXTURES = pathlib.Path(__file__).parent / "fixtures" / "locks"
+CONTRACT = json.loads(
+    (pathlib.Path(__file__).parent / "fixtures" / "locks" / "structures_locks_contract.json").read_text()
+)
 REQUIRED_ENV = ("AGENCY_AUTH_URL", "AGENCY_API_URL", "AGENCY_CLIENT_ID", "AGENCY_CLIENT_SECRET")
 
 
-# --- offline contract replay ----------------------------------------------------------------------
-
-
-def _fixture_files() -> list[pathlib.Path]:
-    return sorted(FIXTURES.glob("*.json"))
-
-
-def _replay(fixture: dict):
-    response = StubResponse(json_data=fixture["body"], status_code=fixture["status"], headers=fixture["headers"])
-    sleeps: list[float] = []
-    client = LocksClient(
-        token_supplier=_StaticToken("fixture-bearer"),
-        base_url="https://comand.example",
-        http=lambda method, url, **kwargs: response,
-        sleep=sleeps.append,
-    )
-    method = fixture["method"]
-    if method == "acquire":
-        return client.try_acquire("fixture-lock", timedelta(seconds=5), request_id=locks_dto._uuid7())
-    if method == "release":
-        return client.release("fixture-lock", "fixture-token")
-    return client.is_held("fixture-lock")
-
-
-@pytest.mark.parametrize("path", _fixture_files(), ids=lambda p: p.stem)
-def test_ts36_fixture_replays_to_expected_outcome(path):
-    fixture = json.loads(path.read_text())
-    assert fixture["provenance"].startswith(("provisional", "captured"))
-    expect = fixture["expect"]
-    if expect.startswith("Lock"):
-        with pytest.raises(getattr(locks_dto, expect)):
-            _replay(fixture)
-        return
-    outcome = _replay(fixture)
-    if expect == "acquired":
-        assert isinstance(outcome, AcquireResult) and outcome.acquired and outcome.token
-    elif expect == "refused":
-        assert isinstance(outcome, AcquireResult) and not outcome.acquired
-    else:
-        assert outcome is (expect == "True")
-
-
-def test_ts36_fixtures_cover_every_reply_kind():
-    stems = {path.stem for path in _fixture_files()}
-    for required in ("acquire_success", "acquire_refused", "release_true", "held_true", "error_409_lease_ended"):
-        assert required in stems
+def _org() -> int:
+    return int(os.environ.get("AGENCY_ORG_ID", "2"))
 
 
 # --- integration helpers --------------------------------------------------------------------------
-
-
-class _StaticToken:
-    def __init__(self, token: str) -> None:
-        self._token = token
-
-    def bearer_token(self) -> str:
-        return self._token
 
 
 def _locks(**kwargs) -> LocksClient:
@@ -110,7 +60,7 @@ def _name(tag: str) -> str:
 
 
 class _Capture:
-    """Records raw replies (status, headers, body) so TS-36 can refresh the fixtures with captured ones."""
+    """Records raw replies (status, headers, body) so TS-36 can compare them with the contract."""
 
     def __init__(self) -> None:
         self.replies: list[requests.Response] = []
@@ -145,7 +95,7 @@ def comand():
     if missing:
         pytest.skip(f"local comand not configured: {', '.join(missing)}")
     try:
-        _locks().is_held(_name("probe"))
+        _locks().is_held(_org(), _name("probe"))
     except locks_dto.LockBackendUnavailable:
         pytest.skip("comand does not serve /api/structures/locks yet (blocked on the gts-agency locks build)")
     except LockError as err:
@@ -166,7 +116,7 @@ def test_ts30_fifty_way_race_has_exactly_one_winner(comand):
     def contender():
         client = _locks()
         start.wait()
-        result = client.try_acquire(name, timedelta(seconds=30))
+        result = client.try_acquire(_org(), name, timedelta(seconds=30))
         with guard:
             results.append(result)
 
@@ -177,7 +127,7 @@ def test_ts30_fifty_way_race_has_exactly_one_winner(comand):
         thread.join()
     winners = [result for result in results if result.acquired]
     assert len(results) == 50 and len(winners) == 1
-    assert _locks().release(name, winners[0].token) is True
+    assert _locks().release(_org(), name, winners[0].token) is True
 
 
 @pytest.mark.integration
@@ -186,25 +136,25 @@ def test_ts31_full_flow_without_redis_env(comand, monkeypatch):
         monkeypatch.delenv(key)
     locks = _locks()
     name = _name("flow")
-    result = locks.try_acquire(name, timedelta(seconds=30))
+    result = locks.try_acquire(_org(), name, timedelta(seconds=30))
     assert result.acquired and result.token and result.expires_at is not None
-    assert locks.is_held(name) is True
-    assert locks.release(name, "wrong-token") is False
-    assert locks.release(name, result.token) is True
-    assert locks.is_held(name) is False
+    assert locks.is_held(_org(), name) is True
+    assert locks.release(_org(), name, "wrong-token") is False
+    assert locks.release(_org(), name, result.token) is True
+    assert locks.is_held(_org(), name) is False
 
 
 @pytest.mark.integration
 def test_ts32_lock_expires_and_old_token_no_longer_releases(comand):
     locks = _locks()
     name = _name("expiry")
-    first = locks.try_acquire(name, timedelta(seconds=1))
+    first = locks.try_acquire(_org(), name, timedelta(seconds=1))
     assert first.acquired
     time.sleep(1.5)
-    second = locks.try_acquire(name, timedelta(seconds=30))
+    second = locks.try_acquire(_org(), name, timedelta(seconds=30))
     assert second.acquired
-    assert locks.release(name, first.token) is False
-    assert locks.release(name, second.token) is True
+    assert locks.release(_org(), name, first.token) is False
+    assert locks.release(_org(), name, second.token) is True
 
 
 @pytest.mark.integration
@@ -214,19 +164,19 @@ def test_ts33_token_survives_comand_restart(comand):
         pytest.skip("LOCKS_COMAND_RESTART_CMD is not set (container control needed)")
     locks = _locks()
     name = _name("restart")
-    result = locks.try_acquire(name, timedelta(seconds=300))
+    result = locks.try_acquire(_org(), name, timedelta(seconds=300))
     assert result.acquired
     subprocess.run(shlex.split(command), check=True)  # nosec B603 - operator-supplied, no shell
     _wait_until_ready(locks, name)
-    assert locks.is_held(name) is True
-    assert locks.release(name, result.token) is True
+    assert locks.is_held(_org(), name) is True
+    assert locks.release(_org(), name, result.token) is True
 
 
 def _wait_until_ready(locks: LocksClient, name: str) -> None:
     deadline = time.monotonic() + float(os.environ.get("LOCKS_COMAND_READY_TIMEOUT", "120"))
     while time.monotonic() < deadline:
         try:
-            locks.is_held(name)
+            locks.is_held(_org(), name)
             return
         except LockError:
             time.sleep(1)
@@ -238,10 +188,10 @@ def test_ts34_lost_reply_is_replayed_with_the_same_token(comand):
     dropper = _DropFirstReply()
     locks = _locks(http=dropper)
     name = _name("replay")
-    result = locks.try_acquire(name, timedelta(seconds=30))
+    result = locks.try_acquire(_org(), name, timedelta(seconds=30))
     assert dropper.calls == 2
     assert result.acquired and result.replayed and result.token
-    assert _locks().release(name, result.token) is True
+    assert _locks().release(_org(), name, result.token) is True
 
 
 @pytest.mark.integration
@@ -249,61 +199,78 @@ def test_ts35_request_id_reused_on_another_name_is_rejected(comand):
     locks = _locks()
     request_id = locks_dto._uuid7()
     first_name = _name("rid-a")
-    first = locks.try_acquire(first_name, timedelta(seconds=30), request_id=request_id)
+    first = locks.try_acquire(_org(), first_name, timedelta(seconds=30), request_id=request_id)
     assert first.acquired
     with pytest.raises(LockValidationError) as info:
-        locks.try_acquire(_name("rid-b"), timedelta(seconds=30), request_id=request_id)
+        locks.try_acquire(_org(), _name("rid-b"), timedelta(seconds=30), request_id=request_id)
     assert info.value.field == "request_id"
-    assert locks.release(first_name, first.token) is True
+    assert locks.release(_org(), first_name, first.token) is True
+
+
+def _shape(value: Any) -> Any:
+    """The key structure of a body: placeholders and values are ignored, keys and nesting are not."""
+    if isinstance(value, dict):
+        return {key: _shape(item) for key, item in value.items()}
+    return None
+
+
+def _contract_reply(step_id: str) -> dict:
+    (step,) = [step for sequence in CONTRACT["sequences"] for step in sequence["steps"] if step["id"] == step_id]
+    return step["response"]
 
 
 @pytest.mark.integration
-def test_ts36_capture_reachable_replies_as_fixtures(comand):
-    if os.environ.get("LOCKS_CAPTURE_FIXTURES") != "1":
-        pytest.skip("set LOCKS_CAPTURE_FIXTURES=1 to refresh fixtures from this comand")
+def test_ts36_live_replies_match_the_pinned_contract(comand, tmp_path):
     capture = _Capture()
     locks = _locks(http=capture)
-    name = _name("capture")
-    granted = locks.try_acquire(name, timedelta(seconds=30))
-    _save("acquire_success", "acquire", capture.replies[-1], "acquired")
-    locks.try_acquire(name, timedelta(seconds=30))
-    _save("acquire_refused", "acquire", capture.replies[-1], "refused")
-    locks.is_held(name)
-    _save("held_true", "is_held", capture.replies[-1], "True")
-    locks.release(name, "wrong-token")
-    _save("release_false", "release", capture.replies[-1], "False")
-    locks.release(name, granted.token)
-    _save("release_true", "release", capture.replies[-1], "True")
+    org = _org()
+    name = _name("contract")
+    observed: dict[str, requests.Response] = {}
+
+    def record(step_id: str) -> None:
+        observed[step_id] = capture.replies[-1]
+
+    granted = locks.try_acquire(org, name, timedelta(seconds=30))
+    record("acquire_free")
+    locks.try_acquire(org, name, timedelta(seconds=30))
+    record("acquire_held_by_another")
+    locks.is_held(org, name)
+    record("is_held_true")
+    locks.renew(org, name, granted.token, timedelta(seconds=60))
+    record("renew_to_60s")
+    locks.renew(org, name, "0" * 32, timedelta(seconds=60))
+    record("renew_wrong_token")
+    locks.release(org, name, "0" * 32)
+    record("release_wrong_token")
+    locks.release(org, name, granted.token)
+    record("release")
+    locks.is_held(org, name)
+    record("is_held_false")
+    request_id = locks_dto._uuid7()
+    other_name = _name("contract-x")
+    other = locks.try_acquire(org, other_name, timedelta(seconds=30), request_id=request_id)
     with pytest.raises(LockValidationError):
-        locks.try_acquire(_name("capture"), timedelta(seconds=30), request_id=_stale_uuid7())
-    _save("error_400_out_of_window", "acquire", capture.replies[-1], "LockValidationError")
+        locks.try_acquire(org, _name("contract-y"), timedelta(seconds=30), request_id=request_id)
+    record("same_request_id_other_name")
+    for step_id, response in observed.items():
+        expected = _contract_reply(step_id)
+        assert response.status_code == expected["status"], step_id
+        assert _shape(response.json()) == _shape(expected["body"]), step_id
+    assert locks.release(org, other_name, other.token) is True
+    if os.environ.get("LOCKS_CAPTURE_FIXTURES") == "1":
+        _write_captures(observed, pathlib.Path(os.environ.get("LOCKS_CAPTURE_DIR", str(tmp_path))))
 
 
-def _stale_uuid7() -> str:
-    """A UUIDv7 stamped an hour ago, outside comand's replay window."""
-    fresh = locks_dto._uuid7().replace("-", "")
-    stamp = f"{int(fresh[:12], 16) - 3_600_000:012x}"
-    raw = stamp + fresh[12:]
-    return f"{raw[:8]}-{raw[8:12]}-{raw[12:16]}-{raw[16:20]}-{raw[20:]}"
-
-
-def _save(stem: str, method: str, response: requests.Response, expect: str) -> None:
-    try:
+def _write_captures(observed: dict[str, requests.Response], directory: pathlib.Path) -> None:
+    """Diagnosis only: scrubbed live replies, never written over the pinned contract fixture."""
+    directory.mkdir(parents=True, exist_ok=True)
+    for step_id, response in observed.items():
         body = response.json()
-    except ValueError:
-        body = None
-    if isinstance(body, dict) and "token" in body:
-        body = {**body, "token": "FIXTURE-TOKEN"}
-    headers = {key: value for key, value in response.headers.items() if key.lower() == "retry-after"}
-    fixture = {
-        "provenance": f"captured from local comand on {time.strftime('%Y-%m-%d')}; token scrubbed",
-        "method": method,
-        "status": response.status_code,
-        "headers": headers,
-        "body": body,
-        "expect": expect,
-    }
-    (FIXTURES / f"{stem}.json").write_text(json.dumps(fixture, indent=2) + "\n")
+        payload = body.get("payload") if isinstance(body, dict) else None
+        if isinstance(payload, dict) and "token" in payload:
+            body = {**body, "payload": {**payload, "token": "SCRUBBED"}}
+        captured = {"step": step_id, "status": response.status_code, "body": body}
+        (directory / f"{step_id}.json").write_text(json.dumps(captured, indent=2) + "\n")
 
 
 @pytest.mark.integration
@@ -312,23 +279,23 @@ def test_ts38_retry_after_lease_end_raises_lease_ended(comand):
     locks = _locks(http=dropper)
     started = time.monotonic()
     with pytest.raises(LockLeaseEnded) as info:
-        locks.try_acquire(_name("ended"), timedelta(seconds=1))
+        locks.try_acquire(_org(), _name("ended"), timedelta(seconds=1))
     assert time.monotonic() - started < 5.0
-    assert info.value.expires_at is not None
+    assert info.value.request_id is not None
 
 
 @pytest.mark.integration
 def test_ts40_is_held_changes_nothing(comand):
     locks = _locks()
     name = _name("probe-only")
-    result = locks.try_acquire(name, timedelta(seconds=2))
+    result = locks.try_acquire(_org(), name, timedelta(seconds=2))
     for _ in range(5):
-        assert locks.is_held(name) is True
-    assert locks.release(name, result.token) is True
+        assert locks.is_held(_org(), name) is True
+    assert locks.release(_org(), name, result.token) is True
     other = _name("no-extend")
-    locks.try_acquire(other, timedelta(seconds=2))
+    locks.try_acquire(_org(), other, timedelta(seconds=2))
     deadline = time.monotonic() + 2.5
     while time.monotonic() < deadline:
-        locks.is_held(other)
+        locks.is_held(_org(), other)
         time.sleep(0.25)
-    assert locks.is_held(other) is False
+    assert locks.is_held(_org(), other) is False
