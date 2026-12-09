@@ -10,22 +10,24 @@
           "id": "phase-1-task-1",
           "name": "Write tests for lock DTOs, validators, UUIDv7 and reply parser",
           "description": "Red tests for AcquireResult redaction, the LockError tree, name/token/ttl/request_id validators, _uuid7 and strict reply-shape parsing.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_locks_dto.py"
-          ]
+          ],
+          "commit_sha": "36bcdde"
         },
         {
           "id": "phase-1-task-2",
           "name": "Implement locks_dto.py and validators",
           "description": "Add AcquireResult, LockAction, the LockError tree, validators, _uuid7 and the reply parser in locks_dto.py.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/delegates/locks_dto.py"
           ],
           "depends_on": [
             "phase-1-task-1"
-          ]
+          ],
+          "commit_sha": "2c5ea2d"
         },
         {
           "id": "phase-1-task-3",
@@ -45,7 +47,7 @@
           "status": "backlog"
         }
       ],
-      "status": "backlog",
+      "status": "doing",
       "blocked_reason": null
     },
     {
