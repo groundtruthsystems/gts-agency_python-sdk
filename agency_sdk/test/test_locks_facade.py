@@ -1,0 +1,121 @@
+"""Facade tests for ``client.structures.locks``: wiring, exports, reserved renew, no Redis, unchanged code.
+
+Scenario ids refer to the distributed_locks_20261208 test plan (TS-24, TS-25, TS-26).
+"""
+
+import inspect
+import pathlib
+import shutil
+import subprocess  # nosec B404 - test-only: read-only git diff
+import sys
+from datetime import timedelta
+
+import pytest
+
+import agency_sdk
+from agency_sdk.client import AgencyClient
+from agency_sdk.delegates import locks_client, locks_dto
+from agency_sdk.delegates.locks_client import LocksClient, StructuresClient
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+NAME = "job-1"
+ACQUIRED = {"acquired": True, "token": "tok", "expires_at": "2026-12-08T10:00:00.000Z", "replayed": False}
+
+
+@pytest.fixture
+def client(fake_credentials):
+    return AgencyClient(token_supplier=fake_credentials, base_url="https://comand.example/")
+
+
+def test_ts26_structures_locks_is_stable_and_construction_makes_no_call(stub_requests, client):
+    assert isinstance(client.structures, StructuresClient)
+    assert isinstance(client.structures.locks, LocksClient)
+    assert client.structures is client.structures
+    assert client.structures.locks is client.structures.locks
+    assert stub_requests.calls == []
+
+
+def test_ts26_locks_use_the_client_base_url_and_credentials(stub_requests, client):
+    stub_requests.queue({"held": True})
+    assert client.structures.locks.is_held(NAME) is True
+    call = stub_requests.calls[0]
+    assert call.url == f"https://comand.example/api/structures/locks/{NAME}"
+    assert call.kwargs["headers"]["Authorization"] == "Bearer test-token"
+
+
+def test_ts26_constructor_signature_unchanged():
+    assert list(inspect.signature(AgencyClient.__init__).parameters) == ["self", "token_supplier", "base_url"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "AcquireResult",
+        "LockError",
+        "LockValidationError",
+        "LockAuthError",
+        "LockQuotaExceeded",
+        "LockRateLimited",
+        "LockBackendUnavailable",
+        "LockOutcomeUnknown",
+        "LockLeaseEnded",
+    ],
+)
+def test_ts26_public_names_are_exported(name):
+    assert getattr(agency_sdk, name) is getattr(locks_dto, name)
+    assert name in agency_sdk.__all__
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "agency_sdk/delegates/session_templates_client.py",
+        "agency_sdk/delegates/base_client.py",
+        "agency_sdk/credentials.py",
+    ],
+)
+def test_ts26_shared_modules_unmodified(path):
+    git = shutil.which("git")
+    if git is None or not (REPO / ".git").exists():
+        pytest.skip("not a git checkout")
+    base = subprocess.run(  # nosec B603 - fixed argv, no shell
+        [git, "merge-base", "HEAD", "main"], cwd=REPO, capture_output=True, text=True, check=False
+    )
+    if base.returncode != 0:
+        pytest.skip("no main branch to compare against")
+    diff = subprocess.run(  # nosec B603 - fixed argv, no shell
+        [git, "diff", "--quiet", base.stdout.strip(), "--", path], cwd=REPO, check=False
+    )
+    assert diff.returncode == 0, f"{path} changed"
+
+
+def test_ts25_no_public_renew_and_renew_is_never_sent(stub_requests, client):
+    locks = client.structures.locks
+    assert not hasattr(locks, "renew")
+    assert locks_dto.LockAction.RENEW == "renew"
+    stub_requests.queue(ACQUIRED)
+    stub_requests.queue({"held": True})
+    stub_requests.queue({"action": "release", "payload": {"released": True}})
+    result = locks.try_acquire(NAME, timedelta(seconds=5))
+    locks.is_held(NAME)
+    locks.release(NAME, result.token)
+    actions = [call.kwargs["json"]["action"] for call in stub_requests.calls if "json" in call.kwargs]
+    assert actions == ["acquire", "release"]
+
+
+def test_ts24_flow_needs_no_redis(monkeypatch, stub_requests, client):
+    import os
+
+    for key in [k for k in os.environ if k.upper().startswith("REDIS")]:
+        monkeypatch.delenv(key)
+    monkeypatch.setitem(sys.modules, "redis", None)  # any `import redis` now raises ImportError
+    stub_requests.queue(ACQUIRED)
+    stub_requests.queue({"held": True})
+    stub_requests.queue({"action": "release", "payload": {"released": True}})
+    locks = client.structures.locks
+    token = locks.try_acquire(NAME, timedelta(seconds=5)).token
+    assert locks.is_held(NAME) is True
+    assert locks.release(NAME, token) is True
+    for module in (locks_client, locks_dto):
+        source = pathlib.Path(module.__file__).read_text()
+        assert "import redis" not in source and "from redis" not in source
