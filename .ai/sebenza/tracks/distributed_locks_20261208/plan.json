@@ -363,7 +363,7 @@
           "id": "phase-4-task-2",
           "name": "Execute integration scenarios",
           "description": "Run the integration suite against the sibling comand build with comand-proxy; no P0 may be skipped.",
-          "status": "backlog",
+          "status": "blocked",
           "test_scenarios": [
             "TS-30",
             "TS-31",
@@ -379,11 +379,11 @@
             "phase-4-task-1",
             "phase-3a-task-7"
           ],
-          "blocked_reason": null,
+          "blocked_reason": "Local comand (pid on :13001, CONFIG_LOCATION=crates/comand/config/default.json) has structures.locks.enabled=false, so the lock routes are closed: org 2 answers 503 backend_unavailable (orgs 1,3,4,5: 404). The integration suite skips all 9 scenarios; none may be marked passed (handover §0).",
           "request": {
-            "request_id": "01M9DKFYDBFKGJ2HRPZQFNQ7RP",
+            "request_id": "01M9DMDQQCWQRA21ZG6V6H7ZV8",
             "status": "open",
-            "raised_at": "2026-12-09T14:32:04Z"
+            "raised_at": "2026-12-09T14:48:20Z"
           }
         },
         {
@@ -393,8 +393,8 @@
           "status": "backlog"
         }
       ],
-      "status": "backlog",
-      "blocked_reason": null,
+      "status": "blocked",
+      "blocked_reason": "Local comand (pid on :13001, CONFIG_LOCATION=crates/comand/config/default.json) has structures.locks.enabled=false, so the lock routes are closed: org 2 answers 503 backend_unavailable (orgs 1,3,4,5: 404). The integration suite skips all 9 scenarios; none may be marked passed (handover §0).",
       "request": {
         "request_id": "01M9DKG3RA9WR5FFZT13Z1P6XH",
         "status": "open",
