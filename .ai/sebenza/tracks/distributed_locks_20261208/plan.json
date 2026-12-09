@@ -204,6 +204,135 @@
       "checkpoint_sha": "586ca8d"
     },
     {
+      "id": "phase-3a",
+      "name": "Conform to the frozen comand contract",
+      "status": "backlog",
+      "blocked_reason": null,
+      "tasks": [
+        {
+          "id": "phase-3a-task-1",
+          "name": "Write tests for the frozen contract",
+          "description": "Rewrite the unit and facade tests for the required organisation_id, enveloped replies, the 200-character name rule and the contract's error codes.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_locks_dto.py",
+            "agency_sdk/test/test_locks_client.py",
+            "agency_sdk/test/test_locks_facade.py"
+          ]
+        },
+        {
+          "id": "phase-3a-task-2",
+          "name": "Conform locks_dto and locks_client to the contract",
+          "description": "Send organisation/o, parse every _command reply as {action, payload}, cap names at 200, make LockLeaseEnded.expires_at optional and map limit_exceeded, 429, 403 and 404 per the contract.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/delegates/locks_dto.py",
+            "agency_sdk/delegates/locks_client.py"
+          ],
+          "depends_on": [
+            "phase-3a-task-1"
+          ]
+        },
+        {
+          "id": "phase-3a-task-3",
+          "name": "Pin the server's contract fixture",
+          "description": "Replace the SDK's own fixtures with an unchanged copy of structures_locks_contract.json from gts-agency 9de4ba37 plus its source commit and sha256, a test that fails on drift, an offline replay of every mappable step, and an integration suite that loads it.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/fixtures/locks/",
+            "agency_sdk/test/test_locks_contract.py",
+            "agency_sdk/test/test_locks_integration.py"
+          ],
+          "depends_on": [
+            "phase-3a-task-2"
+          ]
+        },
+        {
+          "id": "phase-3a-task-4",
+          "name": "Update the lock docs",
+          "description": "Document the required organisation_id, the 200-character names, the error table and the optional LockLeaseEnded.expires_at.",
+          "status": "backlog",
+          "files": [
+            "docs/locks.md",
+            "README.md",
+            "CLAUDE.md"
+          ],
+          "depends_on": [
+            "phase-3a-task-2"
+          ]
+        },
+        {
+          "id": "phase-3a-task-5",
+          "name": "Bump the version to 0.0.4rc4 with a changelog note",
+          "description": "Set version 0.0.4rc4 and note in CHANGE_LOG.md that org is now required on all lock operations.",
+          "status": "backlog",
+          "files": [
+            "pyproject.toml",
+            "CHANGE_LOG.md"
+          ],
+          "depends_on": [
+            "phase-3a-task-2"
+          ]
+        },
+        {
+          "id": "phase-3a-task-6",
+          "name": "Execute test scenarios TS-01..TS-29, TS-37, TS-39, TS-41..TS-43",
+          "description": "Re-run the unit, static and manual scenarios and the pinned-contract replay before the integration run.",
+          "status": "backlog",
+          "depends_on": [
+            "phase-3a-task-3",
+            "phase-3a-task-4",
+            "phase-3a-task-5"
+          ],
+          "test_scenarios": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10",
+            "TS-11",
+            "TS-12",
+            "TS-13",
+            "TS-14",
+            "TS-15",
+            "TS-16",
+            "TS-17",
+            "TS-18",
+            "TS-19",
+            "TS-20",
+            "TS-21",
+            "TS-22",
+            "TS-23",
+            "TS-24",
+            "TS-25",
+            "TS-26",
+            "TS-27",
+            "TS-28",
+            "TS-29",
+            "TS-37",
+            "TS-39",
+            "TS-41",
+            "TS-42",
+            "TS-43"
+          ]
+        },
+        {
+          "id": "phase-3a-task-7",
+          "name": "Phase verification & checkpoint",
+          "description": "Per workflow.md: phase verification and checkpoint.",
+          "status": "backlog",
+          "depends_on": [
+            "phase-3a-task-6"
+          ]
+        }
+      ]
+    },
+    {
       "id": "phase-4",
       "name": "Integration against comand (gts-local-environment)",
       "tasks": [
@@ -235,7 +364,8 @@
             "TS-40"
           ],
           "depends_on": [
-            "phase-4-task-1"
+            "phase-4-task-1",
+            "phase-3a-task-7"
           ],
           "blocked_reason": "Frozen comand contract (crates/comand/tests/fixtures/structures_locks_contract.json) diverges from the SDK: organisation required, enveloped success, name max 200, lease_ended without expires_at, limit_exceeded/TOO_MANY_REQUESTS codes. Fix is outside this task's boundary (plan revision needed); comand also answers 503 backend_unavailable for org 2 (gate/Redis).",
           "request": {
@@ -310,7 +440,8 @@
             "TS-39",
             "TS-40",
             "TS-41",
-            "TS-42"
+            "TS-42",
+            "TS-43"
           ]
         },
         {

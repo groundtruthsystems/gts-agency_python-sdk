@@ -162,7 +162,7 @@ flowchart LR
 Other documents cite these as "design OQ-n".
 
 - **OQ-1 (A1):** the SDK parses exactly the reply shapes in handover §2: flat acquire success, `{action, payload:{acquired:false}}`, `{action, payload:{released}}`, and GET `{held}`. Anything else raises. comand must confirm the mixed acquire shapes.
-- **OQ-2 (A2):** organisation comes from the token only; the SDK sends none. Before release, comand must confirm this in writing, or a two-org integration test must prove it.
+- **OQ-2 (A2):** organisation comes from the token only; the SDK sends none. Before release, comand must confirm this in writing, or a two-org integration test must prove it. **Resolved 2026-12-09 by comand's frozen contract: the caller sends `organisation`/`o`; the SDK takes a required `organisation_id` (revision phase-3a).**
 - **OQ-3 (A3):** the 429 retry follows the operator's review answer "retry with backoff". Handover §2 says no retry. The operator should confirm.
 - **OQ-4:** exact comand error-body keys (`code`/`field` per handover, or `error.type`/`error.details.code`).
 - **OQ-5:** does comand scope replay by (organisation, name, `request_id`) with 409 on reuse? Does it reject PHI-shaped names? Does it cap key and URL length for 2000-character names? Does the replay record store the owner token, and how is it protected at rest?
