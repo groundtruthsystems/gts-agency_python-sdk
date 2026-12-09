@@ -132,6 +132,13 @@ never loads it:
   resume, HITL answered by an authenticated human in comand). The ADK API is async while the SDK's
   delegates are sync, so a single `VaultStore` seam bridges them with `asyncio.to_thread` rather than
   adding a second HTTP stack. Design and backend contract: `docs/agent_vault_gap_analysis.md`.
+- **Distributed locks (2026-12-09, 0.0.4rc4):** `delegates/locks_client.py` + `locks_dto.py`, reached as
+  the attribute `AgencyClient.structures.locks` (`try_acquire`/`renew`/`is_held`/`release`, each taking
+  `organisation_id` first). The wire format is comand's frozen locks contract, pinned in the tests as an
+  unchanged sha256-checked copy of gts-agency's fixture. Two deliberate exceptions to the HTTP conventions
+  below: acquire and renew run their own bounded retry loop (3 attempts, 5 s, replay by `request_id`), and
+  errors are a `LockError(Exception)` tree rather than `HTTPError`, so no `requests` exception (headers,
+  client secret) is ever chained. No Redis client in the SDK. See `docs/locks.md`.
 - **Authentication:** shared `CredentialsSupplier` (`credentials.py`) implementing
   OAuth2 client-credentials with in-memory token caching and expiry-based refresh.
   - *Implemented (2026-06-17, observability track):* an early-refresh buffer
