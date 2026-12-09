@@ -284,7 +284,7 @@
           "id": "phase-3a-task-6",
           "name": "Execute test scenarios TS-01..TS-29, TS-37, TS-39, TS-41..TS-46",
           "description": "Re-run the unit, static and manual scenarios and the pinned-contract replay before the integration run.",
-          "status": "backlog",
+          "status": "done",
           "depends_on": [
             "phase-3a-task-3",
             "phase-3a-task-4",
@@ -328,7 +328,8 @@
             "TS-44",
             "TS-45",
             "TS-46"
-          ]
+          ],
+          "commit_sha": "9cafac0"
         },
         {
           "id": "phase-3a-task-7",
