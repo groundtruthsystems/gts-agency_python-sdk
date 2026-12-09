@@ -61,37 +61,40 @@
           "id": "phase-2-task-1",
           "name": "Write tests for the acquire send loop and error mapping",
           "description": "Red tests with stubbed requests, a fake clock and sleep for retries, deadline, 429 handling, method rules, secrecy and bearer-fetch failures.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_locks_client.py"
-          ]
+          ],
+          "commit_sha": "2c68e0d"
         },
         {
           "id": "phase-2-task-2",
           "name": "Implement LocksClient and the send loop",
           "description": "Add LocksClient with try_acquire, is_held and release, the injected-clock send loop and the code-keyed error mapper in locks_client.py.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/delegates/locks_client.py"
           ],
           "depends_on": [
             "phase-2-task-1"
-          ]
+          ],
+          "commit_sha": "07a0897"
         },
         {
           "id": "phase-2-task-3",
           "name": "Write tests for structures wiring, exports and no-Redis",
           "description": "Red facade tests for client.structures.locks identity, exports, reserved renew, no redis import and unchanged existing modules.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_locks_facade.py"
-          ]
+          ],
+          "commit_sha": "07ee9d1"
         },
         {
           "id": "phase-2-task-4",
           "name": "Wire StructuresClient into AgencyClient and export the API",
           "description": "Set self.structures in AgencyClient.__init__ and export AcquireResult and the lock exceptions from agency_sdk.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/client.py",
             "agency_sdk/__init__.py",
@@ -99,13 +102,14 @@
           ],
           "depends_on": [
             "phase-2-task-3"
-          ]
+          ],
+          "commit_sha": "efbe3f8"
         },
         {
           "id": "phase-2-task-5",
           "name": "Execute unit and static test scenarios",
           "description": "Run every offline unit scenario for the client plus bandit, mypy strict and black.",
-          "status": "backlog",
+          "status": "done",
           "test_scenarios": [
             "TS-01",
             "TS-03",
@@ -136,17 +140,20 @@
             "TS-39",
             "TS-41",
             "TS-42"
-          ]
+          ],
+          "commit_sha": "efbe3f8"
         },
         {
           "id": "phase-2-task-6",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md: phase verification and checkpoint.",
-          "status": "backlog"
+          "status": "done",
+          "commit_sha": "fa5a9f0"
         }
       ],
-      "status": "backlog",
-      "blocked_reason": null
+      "status": "done",
+      "blocked_reason": null,
+      "checkpoint_sha": "fa5a9f0"
     },
     {
       "id": "phase-3",
