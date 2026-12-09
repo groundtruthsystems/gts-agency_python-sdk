@@ -212,23 +212,23 @@
         {
           "id": "phase-3a-task-1",
           "name": "Write tests for the frozen contract",
-          "description": "Rewrite the unit and facade tests for the required organisation_id, enveloped replies, the 200-character name rule and the contract's error codes.",
-          "status": "done",
+          "description": "Rewrite the unit and facade tests for the required organisation_id, enveloped replies, the 200-character name rule, the contract's error codes, renew, and a 400 after a lost reply.",
+          "status": "doing",
           "files": [
             "agency_sdk/test/test_locks_dto.py",
             "agency_sdk/test/test_locks_client.py",
             "agency_sdk/test/test_locks_facade.py"
-          ],
-          "commit_sha": "0c7e467"
+          ]
         },
         {
           "id": "phase-3a-task-2",
-          "name": "Conform locks_dto and locks_client to the contract",
-          "description": "Send organisation/o, parse every _command reply as {action, payload}, cap names at 200, make LockLeaseEnded.expires_at optional and map limit_exceeded, 429, 403 and 404 per the contract.",
-          "status": "backlog",
+          "name": "Conform locks_dto and locks_client to the contract and add renew",
+          "description": "Send organisation/o, parse every _command reply as {action, payload}, cap names at 200, make LockLeaseEnded.expires_at optional, map the contract's codes (LockAuthError keeps status and code), add renew and RenewResult, and treat a 400 after a lost reply as LockOutcomeUnknown.",
+          "status": "doing",
           "files": [
             "agency_sdk/delegates/locks_dto.py",
-            "agency_sdk/delegates/locks_client.py"
+            "agency_sdk/delegates/locks_client.py",
+            "agency_sdk/__init__.py"
           ],
           "depends_on": [
             "phase-3a-task-1"
@@ -251,7 +251,7 @@
         {
           "id": "phase-3a-task-4",
           "name": "Update the lock docs",
-          "description": "Document the required organisation_id, the 200-character names, the error table and the optional LockLeaseEnded.expires_at.",
+          "description": "Document the required organisation_id, renew, the 200-character names, the error table (404 is LockAuthError) and the optional LockLeaseEnded.expires_at.",
           "status": "backlog",
           "files": [
             "docs/locks.md",
@@ -265,7 +265,7 @@
         {
           "id": "phase-3a-task-5",
           "name": "Bump the version to 0.0.4rc4 with a changelog note",
-          "description": "Set version 0.0.4rc4 and note in CHANGE_LOG.md that org is now required on all lock operations.",
+          "description": "Set version 0.0.4rc4 and note in CHANGE_LOG.md that org is now required on all lock operations and renew is available.",
           "status": "backlog",
           "files": [
             "pyproject.toml",
@@ -277,7 +277,7 @@
         },
         {
           "id": "phase-3a-task-6",
-          "name": "Execute test scenarios TS-01..TS-29, TS-37, TS-39, TS-41..TS-43",
+          "name": "Execute test scenarios TS-01..TS-29, TS-37, TS-39, TS-41..TS-46",
           "description": "Re-run the unit, static and manual scenarios and the pinned-contract replay before the integration run.",
           "status": "backlog",
           "depends_on": [
@@ -319,7 +319,10 @@
             "TS-39",
             "TS-41",
             "TS-42",
-            "TS-43"
+            "TS-43",
+            "TS-44",
+            "TS-45",
+            "TS-46"
           ]
         },
         {
@@ -442,7 +445,10 @@
             "TS-40",
             "TS-41",
             "TS-42",
-            "TS-43"
+            "TS-43",
+            "TS-44",
+            "TS-45",
+            "TS-46"
           ]
         },
         {

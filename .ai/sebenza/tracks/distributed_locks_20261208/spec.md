@@ -20,12 +20,12 @@ Agents need a TTL-bounded distributed named lock without touching Redis. The SDK
 - **FR-10** Every `_command` reply parses as `{action, payload}` with `action` equal to the request's; `GET` parses `{held}`; anything else, non-JSON or 3xx raises `LockError`.
 - **FR-11** The acquire loop: ≤ 3 attempts, one `request_id`, best-effort 5 s deadline started after the bearer fetch, per-attempt timeout `min(left, 2 s)`.
 - **FR-12** Acquire retries transport errors, timeouts, 503 and 504 after a 0.2 s sleep, and 429 `TOO_MANY_REQUESTS` after `_retry_after()` if it fits (design OQ-3).
-- **FR-13** Acquire exhaustion: any ambiguous attempt → `LockOutcomeUnknown(request_id)`; else all 503 → `LockBackendUnavailable`; else `LockRateLimited`.
+- **FR-13** Acquire/renew exhaustion: any ambiguous attempt → `LockOutcomeUnknown(request_id)`; else all 503 → `LockBackendUnavailable`; else `LockRateLimited`. A 400 on a retry after an ambiguous attempt → `LockOutcomeUnknown` (the call may have applied); only a first-attempt 400 is `LockValidationError`.
 - **FR-14** Every other status maps per the method rules and the frozen contract's codes (409 `limit_exceeded` → `LockQuotaExceeded(limit)`, 409 `lease_ended` → `LockLeaseEnded` with optional `expires_at`, 403/404 → `LockAuthError`); `LockError` derives from `Exception`, not `HTTPError`.
 - **FR-15** A bearer fetch failure maps to `LockAuthError` (IdP 4xx) or `LockBackendUnavailable`, with no comand call.
 - **FR-16** Requests send `Authorization: Bearer`, `allow_redirects=False`, never `verify=False`, and the caller's `organisation`/`o`; the SDK never reads the org from the token (design OQ-2, resolved by the frozen contract).
-- **FR-17** `LockAction` holds `ACQUIRE`, `RELEASE` and reserved `RENEW`; there is no public `renew` method.
-- **FR-18** `agency_sdk` exports `AcquireResult`, `LockError` and its six subclasses.
+- **FR-17** `renew(organisation_id, name, token, ttl) -> RenewResult(renewed, expires_at)` posts `{action:"renew", organisation, payload:{name, token, ttl_ms}}` (no `request_id`: the contract has none; a retry reuses the token), with acquire's TTL validation, retry loop and exhaustion rules; `renewed:false` is not an error (revision phase-3a).
+- **FR-18** `agency_sdk` exports `AcquireResult`, `RenewResult`, `LockError` and its seven subclasses; `LockAuthError` carries `status` and `code` (403 `forbidden` vs 404 `NOT_FOUND`).
 - **FR-19** `docs/locks.md`, a README section and a CLAUDE.md delegate entry cover the TS-29 checklist.
 - **FR-20** An opt-in `-m integration` suite exercises comand on gts-local-environment; contract tests replay a pinned, sha256-checked copy of comand's own fixture (gts-agency 9de4ba37).
 
@@ -52,13 +52,14 @@ Agents need a TTL-bounded distributed named lock without touching Redis. The SDK
 - **AC-10** (FR-11–FR-13) The acquire loop retries, replays and maps exhaustion as specified — TS-09, TS-10, TS-11, TS-12, TS-13, TS-16, TS-34, TS-35, TS-37, TS-38.
 - **AC-11** (FR-10, FR-14, FR-15) Error mapping and strict parsing — TS-14, TS-15, TS-28, TS-36, TS-42.
 - **AC-12** (FR-16, NFR-01, NFR-02) Secrecy, auth headers and transport safety — TS-22, TS-23, TS-41.
-- **AC-13** (FR-01, FR-17, FR-18, NFR-03, NFR-04) Wiring, exports, reserved renew, no Redis, unchanged code — TS-24, TS-25, TS-26.
+- **AC-13** (FR-01, FR-17, FR-18, NFR-03, NFR-04) Wiring, exports, renew, no Redis, unchanged code — TS-24, TS-25, TS-26, TS-44, TS-45.
+- **AC-16** (FR-13, FR-17; operator 01M9DKRZ6P3MDR6AQMT01NH7A0) A 400 after a lost reply is `LockOutcomeUnknown` for acquire and renew — TS-46.
+- **AC-17** (FR-10, FR-14, FR-20) Every step of the pinned comand fixture replays offline, renew and TS-79/80/81 included — TS-43.
 - **AC-14** (NFR-05) Static gates clean — TS-27.
 - **AC-15** (FR-19) Docs checklist signed off — TS-29.
 
 ## Out of Scope
 
-- `renew` as a public method (reserved until gts-agency reports its shape).
 - Blocking or waiting acquire.
 - comand-side atomicity, replay scoping, quotas, audit and org isolation.
 - A Redis restart (only comand restarts are tested).

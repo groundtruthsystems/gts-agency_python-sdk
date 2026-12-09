@@ -3,7 +3,7 @@
   "type": "feature",
   "status": "doing",
   "created_at": "2026-12-08T22:45:00Z",
-  "updated_at": "2026-12-09T14:38:46Z",
+  "updated_at": "2026-12-09T14:40:10Z",
   "description": "Distributed named lock (SDK half): client.structures.locks (try_acquire / is_held / release) calling comand's Structures API, per the approved solution handover.",
   "design_approved": {
     "at": "2026-12-09T02:48:55Z",

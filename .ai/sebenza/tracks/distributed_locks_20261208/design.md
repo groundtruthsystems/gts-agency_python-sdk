@@ -2,7 +2,7 @@
 
 Track `distributed_locks_20261208`. Brief: [solution handover](../../solution-handover.md) ("handover §n" below cites its sections; its error table and the IDs AC-01…AC-10 and NFR-05 come from it). The server half, comand, lives in the **gts-agency** repository and is built in a sibling worktree.
 
-> **Status.** The *operator* (the person who approves this inbox item and answers its requests) answered both design requests on 2026-12-08: lock names are `^[A-Za-z0-9_-]{1,2000}$`; gts-agency builds `renew` on the `_command` pattern, and the SDK only reserves it. The answers are recorded on the inbox item. Open points are OQ-1…OQ-8 below: the operator confirms OQ-1–3 and OQ-8; comand's team answers OQ-4, OQ-5 and OQ-7; OQ-6 is for the gts-agency handover.
+> **Status.** The *operator* (the person who approves this inbox item and answers its requests) answered both design requests on 2026-12-08: lock names are `^[A-Za-z0-9_-]{1,2000}$`; gts-agency builds `renew` on the `_command` pattern, and the SDK only reserves it. **Revised 2026-12-09 (phase-3a): names are `^[A-Za-z0-9_-]{1,200}$` and the SDK implements `renew`, both per comand's frozen contract.** The answers are recorded on the inbox item. Open points are OQ-1…OQ-8 below: the operator confirms OQ-1–3 and OQ-8; comand's team answers OQ-4, OQ-5 and OQ-7; OQ-6 is for the gts-agency handover.
 
 **Terms.** *gts-local-environment*: the local Docker stack running comand and Redis. *comand-proxy*: a fault-injection HTTP proxy in that stack that can drop or delay replies. *T-0nn*: rows of this repository's threat register, [SECURITY.md](../../SECURITY.md). *Inbox AC n*: the eight acceptance criteria in [inbox-note.md](../../inbox-note.md). *CredentialsSupplier*: the SDK's existing OAuth2 client-credentials token cache.
 
@@ -37,7 +37,7 @@ The SDK adds `client.structures.locks` with `try_acquire(name, ttl=None, *, requ
 | UC-04 | Agent | Holder crashed | SDK role: none beyond UC-01. comand expires the lock; another agent's `try_acquire` succeeds | Inbox AC 4 |
 | UC-05 | Agent | comand restarted while lock held | SDK role: none beyond UC-03. The holder's token still releases it | Inbox AC 8 |
 | UC-06 | Agent | Runs with no Redis variables set | UC-01–03 work through comand only | Inbox AC 7 (comand's atomicity), handover AC-10 |
-| UC-07 | Agent (holder) | Needs a longer lease | Placeholder: `renew` is a reserved action constant; no public method until gts-agency reports its shape | operator |
+| UC-07 | Agent (holder) | Needs a longer lease | 1. `renew(organisation_id, name, token, ttl)` 2. comand extends the lease (never shortens it) 3. `RenewResult(renewed, expires_at)`; token unchanged; wrong/expired token → `renewed=False`; a lost reply is retried with the same token (revision phase-3a) | operator |
 
 _Use-case diagram: `flowchart LR` approximates UML (actors left, use cases as nodes)._
 
@@ -62,7 +62,7 @@ flowchart LR
   A --> U4[UC-04 acquire after expiry]
   A --> U5[UC-05 release after restart]
   A --> U6[UC-06 no Redis config]
-  A -.-> U7[UC-07 renew: reserved placeholder]
+  A --> U7[UC-07 renew]
   U1 --> C
   U2 --> C
   U3 --> C
@@ -100,16 +100,18 @@ classDiagram
   class AgencyClient { +structures: StructuresClient }
   class StructuresClient { +locks: LocksClient }
   class LocksClient {
-    +try_acquire(name, ttl=None, *, request_id=None) AcquireResult
-    +is_held(name) bool
-    +release(name, token) bool
+    +try_acquire(organisation_id, name, ttl=None, *, request_id=None) AcquireResult
+    +is_held(organisation_id, name) bool
+    +release(organisation_id, name, token) bool
+    +renew(organisation_id, name, token, ttl) RenewResult
   }
+  class RenewResult { renewed: bool; expires_at: datetime|None }
   class AcquireResult { acquired: bool; token: str|None (repr=False, exclude=True); expires_at: datetime|None; replayed: bool }
-  class LockAction { <<constants>> ACQUIRE; RELEASE; RENEW reserved, unused }
+  class LockAction { <<constants>> ACQUIRE; RELEASE; RENEW }
   class LockError
   class LockValidationError { field: str }
   class LockOutcomeUnknown { request_id: str|None }
-  class LockLeaseEnded { request_id: str; expires_at: datetime }
+  class LockLeaseEnded { request_id: str; expires_at: datetime|None }
   LockError <|-- LockValidationError
   LockError <|-- LockAuthError
   LockError <|-- LockQuotaExceeded
