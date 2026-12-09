@@ -351,7 +351,7 @@
           "id": "phase-4-task-2",
           "name": "Execute integration scenarios",
           "description": "Run the integration suite against the sibling comand build with comand-proxy; no P0 may be skipped.",
-          "status": "blocked",
+          "status": "backlog",
           "test_scenarios": [
             "TS-30",
             "TS-31",
@@ -367,7 +367,7 @@
             "phase-4-task-1",
             "phase-3a-task-7"
           ],
-          "blocked_reason": "Frozen comand contract (crates/comand/tests/fixtures/structures_locks_contract.json) diverges from the SDK: organisation required, enveloped success, name max 200, lease_ended without expires_at, limit_exceeded/TOO_MANY_REQUESTS codes. Fix is outside this task's boundary (plan revision needed); comand also answers 503 backend_unavailable for org 2 (gate/Redis).",
+          "blocked_reason": null,
           "request": {
             "request_id": "01M9DKFYDBFKGJ2HRPZQFNQ7RP",
             "status": "open",
@@ -381,8 +381,8 @@
           "status": "backlog"
         }
       ],
-      "status": "blocked",
-      "blocked_reason": "Frozen comand contract (crates/comand/tests/fixtures/structures_locks_contract.json) diverges from the SDK: organisation required, enveloped success, name max 200, lease_ended without expires_at, limit_exceeded/TOO_MANY_REQUESTS codes. Fix is outside this task's boundary (plan revision needed); comand also answers 503 backend_unavailable for org 2 (gate/Redis).",
+      "status": "backlog",
+      "blocked_reason": null,
       "request": {
         "request_id": "01M9DKG3RA9WR5FFZT13Z1P6XH",
         "status": "open",
