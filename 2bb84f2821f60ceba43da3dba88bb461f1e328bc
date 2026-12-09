@@ -1,0 +1,1 @@
+phase-3a-task-2: 335 lock unit/facade tests pass; locks_client/locks_dto 100% coverage; mypy strict, black, bandit clean.
