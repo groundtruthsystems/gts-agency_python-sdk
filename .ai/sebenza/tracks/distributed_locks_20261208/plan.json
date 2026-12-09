@@ -255,7 +255,7 @@
           "id": "phase-3a-task-4",
           "name": "Update the lock docs",
           "description": "Document the required organisation_id, renew, the 200-character names, the error table (404 is LockAuthError) and the optional LockLeaseEnded.expires_at.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "docs/locks.md",
             "README.md",
@@ -263,7 +263,8 @@
           ],
           "depends_on": [
             "phase-3a-task-2"
-          ]
+          ],
+          "commit_sha": "f80f11f"
         },
         {
           "id": "phase-3a-task-5",
