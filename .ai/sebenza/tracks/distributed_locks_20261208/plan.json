@@ -270,14 +270,15 @@
           "id": "phase-3a-task-5",
           "name": "Bump the version to 0.0.4rc4 with a changelog note",
           "description": "Set version 0.0.4rc4 and note in CHANGE_LOG.md that org is now required on all lock operations and renew is available.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "pyproject.toml",
             "CHANGE_LOG.md"
           ],
           "depends_on": [
             "phase-3a-task-2"
-          ]
+          ],
+          "commit_sha": "eff7236"
         },
         {
           "id": "phase-3a-task-6",
