@@ -1,0 +1,1 @@
+phase-3-task-2 Bumped pyproject.toml version 0.0.4rc2 -> 0.0.4rc3 for the distributed lock capability. Not tagged: the release waits for the maintainer's manual pre-tag check (comand serves the locks API; pytest -m integration ran with no P0 skipped).
