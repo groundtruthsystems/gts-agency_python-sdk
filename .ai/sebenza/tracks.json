@@ -21,7 +21,7 @@
         "branch": "factory/gts-agency-python-sdk-c25930"
       },
       "created_at": "2026-12-08T22:45:00Z",
-      "updated_at": "2026-12-09T14:36:48Z",
+      "updated_at": "2026-12-09T14:38:46Z",
       "design_path": "./tracks/distributed_locks_20261208/design.md",
       "test_plan_path": "./tracks/distributed_locks_20261208/test-plan.md",
       "phases_summary": [
@@ -46,7 +46,7 @@
         {
           "id": "phase-3a",
           "name": "Conform to the frozen comand contract",
-          "status": "backlog",
+          "status": "doing",
           "blocked_reason": null
         },
         {
@@ -64,16 +64,16 @@
       ],
       "progress": {
         "total_tasks": 26,
-        "completed_tasks": 15,
-        "percentage": 58
+        "completed_tasks": 16,
+        "percentage": 62
       },
       "spec_path": "./tracks/distributed_locks_20261208/spec.md",
       "plan_path": "./tracks/distributed_locks_20261208/plan.json",
       "current_phase_id": "phase-3a",
       "request": {
-        "request_id": "01M9CB87WDEWYBD519JKN02W1W",
-        "status": "resolved",
-        "raised_at": "2026-12-09T02:48:49Z"
+        "request_id": "01M9DKRZ6P3MDR6AQMT01NH7A0",
+        "status": "open",
+        "raised_at": "2026-12-09T14:37:00Z"
       }
     }
   ]

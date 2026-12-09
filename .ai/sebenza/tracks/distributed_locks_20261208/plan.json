@@ -206,19 +206,20 @@
     {
       "id": "phase-3a",
       "name": "Conform to the frozen comand contract",
-      "status": "backlog",
+      "status": "doing",
       "blocked_reason": null,
       "tasks": [
         {
           "id": "phase-3a-task-1",
           "name": "Write tests for the frozen contract",
           "description": "Rewrite the unit and facade tests for the required organisation_id, enveloped replies, the 200-character name rule and the contract's error codes.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_locks_dto.py",
             "agency_sdk/test/test_locks_client.py",
             "agency_sdk/test/test_locks_facade.py"
-          ]
+          ],
+          "commit_sha": "0c7e467"
         },
         {
           "id": "phase-3a-task-2",
