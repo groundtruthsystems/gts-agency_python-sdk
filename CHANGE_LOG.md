@@ -6,6 +6,10 @@
 
 ## Change Log
 
+### 2026-12-09 — BREAKING (0.0.4rc4): `org` now required on all lock operations
+
+`client.structures.locks` now follows comand's frozen locks contract, pinned in the tests as an unchanged, sha256-checked copy of gts-agency's `structures_locks_contract.json` (9de4ba37). 0.0.4rc3 assumed comand took the organisation from the token, but comand requires it: `try_acquire`, `is_held` and `release`, and the new `renew(organisation_id, name, token, ttl) -> RenewResult` (which extends a lease and keeps the token), all take a required `organisation_id` first. Lock names are now capped at 200 characters, 401/403/404 raise `LockAuthError` with `status` and `code`, 409 `limit_exceeded` raises `LockQuotaExceeded(limit)`, `LockLeaseEnded.expires_at` may be `None`, and a 400 after a lost reply is `LockOutcomeUnknown`. See `docs/locks.md`.
+
 ### 2026-11-25 — 0.0.4rc2: file uploads route by size (upload sessions for large files)
 
 comand's proxied `POST /api/files/_upload` now only takes files at or under `proxied_upload_max_bytes` (1 MiB by default, configurable up to 30 MiB) and answers `413 use_signed_upload` above it. `AgencyFilesClient.upload` sent everything there, so any file over 1 MiB, or any call totalling about 2 MiB, failed. The SDK now routes like the web Files page and `gts-cli`.
