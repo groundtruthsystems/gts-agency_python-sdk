@@ -55,6 +55,7 @@ def test_ts26_constructor_signature_unchanged():
     "name",
     [
         "AcquireResult",
+        "RenewResult",
         "LockError",
         "LockValidationError",
         "LockAuthError",
@@ -93,18 +94,21 @@ def test_ts26_shared_modules_unmodified(path):
     assert diff.returncode == 0, f"{path} changed"
 
 
-def test_ts25_no_public_renew_and_renew_is_never_sent(stub_requests, client):
+def test_ts25_renew_is_public_and_sent_through_the_facade(stub_requests, client):
     locks = client.structures.locks
-    assert not hasattr(locks, "renew")
     assert locks_dto.LockAction.RENEW == "renew"
     stub_requests.queue(ACQUIRED)
     stub_requests.queue({"held": True})
+    stub_requests.queue({"action": "renew", "payload": {"renewed": True, "expires_at": "2026-12-08T10:01:00.000Z"}})
     stub_requests.queue({"action": "release", "payload": {"released": True}})
     result = locks.try_acquire(ORG, NAME, timedelta(seconds=5))
     locks.is_held(ORG, NAME)
+    assert locks.renew(ORG, NAME, result.token, timedelta(seconds=60)).renewed is True
     locks.release(ORG, NAME, result.token)
     actions = [call.kwargs["json"]["action"] for call in stub_requests.calls if "json" in call.kwargs]
-    assert actions == ["acquire", "release"]
+    assert actions == ["acquire", "renew", "release"]
+    renew = [call.kwargs["json"] for call in stub_requests.calls if "json" in call.kwargs][1]
+    assert renew == {"action": "renew", "organisation": ORG, "payload": {"name": NAME, "token": "tok", "ttl_ms": 60000}}
 
 
 def test_ts24_flow_needs_no_redis(monkeypatch, stub_requests, client):
@@ -125,7 +129,7 @@ def test_ts24_flow_needs_no_redis(monkeypatch, stub_requests, client):
         assert "import redis" not in source and "from redis" not in source
 
 
-@pytest.mark.parametrize("method", ["try_acquire", "is_held", "release"])
+@pytest.mark.parametrize("method", ["try_acquire", "is_held", "release", "renew"])
 def test_ts23_organisation_id_comes_first_like_the_delegates_list(method):
     from agency_sdk.delegates.graphs_client import AgencyGraphsClient
 

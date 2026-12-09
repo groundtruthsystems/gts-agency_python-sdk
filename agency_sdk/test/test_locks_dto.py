@@ -19,6 +19,7 @@ from agency_sdk.delegates.locks_dto import (
     LockQuotaExceeded,
     LockRateLimited,
     LockValidationError,
+    RenewResult,
 )
 
 CANARY_TOKEN = "CANARY-TOKEN-0001"
@@ -57,6 +58,9 @@ def test_exception_attributes():
     assert LockLeaseEnded("rid", None).expires_at is None
     assert LockQuotaExceeded("scope").limit == "scope"
     assert LockQuotaExceeded(None).limit is None
+    auth = LockAuthError("denied", status=404, code="NOT_FOUND")
+    assert (auth.status, auth.code) == (404, "NOT_FOUND")
+    assert (LockAuthError("idp").status, LockAuthError("idp").code) == (None, None)
 
 
 def test_outcome_unknown_message_omits_request_id():
@@ -298,3 +302,39 @@ def test_parse_timestamp_millis_and_offset():
 def test_parse_timestamp_rejects_naive_or_garbage(value):
     with pytest.raises(LockError):
         dto.parse_timestamp(value)
+
+
+# --- renew (TS-44) --------------------------------------------------------------------------------
+
+
+def test_parse_renew_success():
+    result = dto.parse_renew({"action": "renew", "payload": {"renewed": True, "expires_at": EXPIRES}})
+    assert result == RenewResult(renewed=True, expires_at=datetime(2026, 12, 8, 10, 0, 0, 123000, tzinfo=UTC))
+
+
+def test_parse_renew_not_renewed():
+    assert dto.parse_renew({"action": "renew", "payload": {"renewed": False}}) == RenewResult(renewed=False)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"renewed": True, "expires_at": EXPIRES},
+        {"action": "acquire", "payload": {"renewed": True, "expires_at": EXPIRES}},
+        {"action": "renew", "payload": {"renewed": True}},
+        {"action": "renew", "payload": {"renewed": True, "expires_at": "2026-12-08T10:00:00"}},
+        {"action": "renew", "payload": {"renewed": "true", "expires_at": EXPIRES}},
+        {"action": "renew", "payload": {}},
+        None,
+    ],
+)
+def test_parse_renew_rejects_other_shapes(body):
+    with pytest.raises(LockError) as info:
+        dto.parse_renew(body)
+    assert type(info.value) is LockError
+
+
+def test_renew_result_is_frozen():
+    result = RenewResult(renewed=False)
+    with pytest.raises(pydantic.ValidationError):
+        result.renewed = True  # type: ignore[misc]

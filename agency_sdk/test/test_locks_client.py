@@ -815,3 +815,183 @@ def test_ts37_concurrent_acquires_against_503_stay_bounded():
     assert len(calls) <= 150
     assert all(count <= 3 for count in (calls.count(rid) for rid in set(calls)))
     assert set(sleeps) == {0.2} and len(sleeps) <= 100
+
+
+# --- LockAuthError keeps status and code (TS-14) ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "status, body, code",
+    [
+        (403, error("forbidden", "NO_AUTH"), "forbidden"),
+        (404, error(None, "NOT_FOUND"), "NOT_FOUND"),
+        (401, error(None, "NO_AUTH"), "NO_AUTH"),
+        (404, None, None),
+    ],
+)
+def test_ts14_auth_error_carries_status_and_server_code(locks, http, status, body, code):
+    http.reply(body, status=status)
+    with pytest.raises(LockAuthError) as info:
+        locks.is_held(ORG, NAME)
+    assert (info.value.status, info.value.code) == (status, code)
+
+
+# --- TS-44 / TS-45: renew -------------------------------------------------------------------------
+
+
+def renewed(expires: str = EXPIRES) -> dict:
+    return {"action": "renew", "payload": {"renewed": True, "expires_at": expires}}
+
+
+def test_ts44_renew_posts_command_and_returns_new_expiry(locks, http):
+    http.reply(renewed())
+    result = locks.renew(ORG, NAME, CANARY_TOKEN, timedelta(seconds=60))
+    assert result.renewed is True
+    assert result.expires_at == datetime(2026, 12, 8, 10, 0, 0, 123000, tzinfo=UTC)
+    method, url, kwargs = http.calls[0]
+    assert (method, url) == ("POST", COMMAND_URL)
+    assert kwargs["json"] == {
+        "action": "renew",
+        "organisation": ORG,
+        "payload": {"name": NAME, "token": CANARY_TOKEN, "ttl_ms": 60_000},
+    }
+    assert kwargs["timeout"] == (2.0, 2.0) and kwargs["allow_redirects"] is False
+
+
+def test_ts44_wrong_or_expired_token_is_not_renewed(locks, http):
+    http.reply({"action": "renew", "payload": {"renewed": False}})
+    result = locks.renew(ORG, NAME, "0" * 32, timedelta(seconds=60))
+    assert (result.renewed, result.expires_at) == (False, None)
+    assert len(http.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "args, field",
+    [
+        ((None, NAME, "t", TTL), "organisation"),
+        ((ORG, "a.b", "t", TTL), "name"),
+        ((ORG, NAME, "", TTL), "token"),
+        ((ORG, NAME, "t" * 65, TTL), "token"),
+        ((ORG, NAME, "t", None), "ttl"),
+        ((ORG, NAME, "t", timedelta(0)), "ttl"),
+        ((ORG, NAME, "t", timedelta(hours=24, microseconds=1)), "ttl"),
+    ],
+)
+def test_ts44_renew_validates_before_any_call(locks, http, args, field):
+    with pytest.raises(LockValidationError) as info:
+        locks.renew(*args)
+    assert info.value.field == field and http.calls == []
+
+
+def test_ts44_renew_result_hides_nothing_secret(locks, http, caplog):
+    caplog.set_level(logging.DEBUG)
+    http.reply(renewed())
+    result = locks.renew(ORG, CANARY_NAME, CANARY_TOKEN, TTL)
+    assert CANARY_TOKEN not in repr(result) and CANARY_TOKEN not in caplog.text and CANARY_NAME not in caplog.text
+
+
+def test_ts45_lost_renew_reply_is_retried_with_the_same_body(locks, http, clock):
+    http.reply(error("outcome_unknown", "SERVICE_ERROR"), status=504).reply(renewed())
+    assert locks.renew(ORG, NAME, CANARY_TOKEN, TTL).renewed is True
+    bodies = [kwargs["json"] for _, _, kwargs in http.calls]
+    assert len(bodies) == 2 and bodies[0] == bodies[1]
+    assert clock.sleeps == [0.2]
+
+
+def test_ts45_renew_all_503_is_backend_unavailable(locks, http):
+    for _ in range(3):
+        http.reply(error("backend_unavailable", "SERVICE_ERROR"), status=503)
+    with pytest.raises(LockBackendUnavailable):
+        locks.renew(ORG, NAME, "t", TTL)
+    assert len(http.calls) == 3
+
+
+@pytest.mark.parametrize("first", [requests.ReadTimeout("slow"), (error("outcome_unknown"), 504)])
+def test_ts45_renew_ambiguous_then_exhausted_is_outcome_unknown(locks, http, first):
+    if isinstance(first, tuple):
+        http.reply(first[0], status=first[1])
+    else:
+        http.fail(first)
+    http.reply(error("backend_unavailable"), status=503).reply(error("backend_unavailable"), status=503)
+    with pytest.raises(LockOutcomeUnknown) as info:
+        locks.renew(ORG, NAME, "t", TTL)
+    assert info.value.request_id is None
+
+
+def test_ts45_renew_429_honours_retry_after(locks, http, clock):
+    rate_limited(http, "1").reply(renewed())
+    assert locks.renew(ORG, NAME, "t", TTL).renewed
+    assert clock.sleeps == [1.0]
+
+
+@pytest.mark.parametrize(
+    "status, body, exc",
+    [
+        (409, error("lease_ended"), LockError),
+        (409, error("limit_exceeded", field="scope"), LockQuotaExceeded),
+        (403, error("forbidden", "NO_AUTH"), LockAuthError),
+        (400, error("validation_error", field="ttl_ms"), LockValidationError),
+    ],
+)
+def test_ts45_renew_final_errors_make_one_call(locks, http, clock, status, body, exc):
+    http.reply(body, status=status)
+    with pytest.raises(exc):
+        locks.renew(ORG, NAME, "t", TTL)
+    assert len(http.calls) == 1 and clock.sleeps == []
+
+
+def test_ts45_renew_lease_ended_is_not_lock_lease_ended(locks, http):
+    http.reply(error("lease_ended"), status=409)
+    with pytest.raises(LockError) as info:
+        locks.renew(ORG, NAME, "t", TTL)
+    assert type(info.value) is LockError
+
+
+# --- TS-46: a 400 after a lost reply --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("first", [requests.ReadTimeout("slow"), (error("outcome_unknown", "SERVICE_ERROR"), 504)])
+def test_ts46_acquire_400_after_lost_reply_is_outcome_unknown(locks, http, first):
+    if isinstance(first, tuple):
+        http.reply(first[0], status=first[1])
+    else:
+        http.fail(first)
+    http.reply(error("validation_error", field="request_id"), status=400)
+    with pytest.raises(LockOutcomeUnknown) as info:
+        locks.try_acquire(ORG, NAME, TTL, request_id=RID)
+    assert info.value.request_id == RID
+    assert len(http.calls) == 2
+
+
+@pytest.mark.parametrize("first", [requests.ReadTimeout("slow"), (error("outcome_unknown", "SERVICE_ERROR"), 504)])
+def test_ts46_renew_400_after_lost_reply_is_outcome_unknown(locks, http, first):
+    if isinstance(first, tuple):
+        http.reply(first[0], status=first[1])
+    else:
+        http.fail(first)
+    http.reply(error("validation_error", field="token"), status=400)
+    with pytest.raises(LockOutcomeUnknown) as info:
+        locks.renew(ORG, NAME, "t", TTL)
+    assert info.value.request_id is None
+
+
+def test_ts46_acquire_400_on_first_attempt_is_validation_error(locks, http):
+    http.reply(error("validation_error", field="request_id"), status=400)
+    with pytest.raises(LockValidationError) as info:
+        locks.try_acquire(ORG, NAME, TTL, request_id=RID)
+    assert info.value.field == "request_id"
+
+
+def test_ts46_400_after_only_503s_is_validation_error(locks, http):
+    http.reply(error("backend_unavailable", "SERVICE_ERROR"), status=503)
+    http.reply(error("validation_error", field="request_id"), status=400)
+    with pytest.raises(LockValidationError) as info:
+        locks.try_acquire(ORG, NAME, TTL, request_id=RID)
+    assert info.value.field == "request_id"
+
+
+def test_ts46_renew_400_on_first_attempt_is_validation_error(locks, http):
+    http.reply(error("validation_error", field="token"), status=400)
+    with pytest.raises(LockValidationError) as info:
+        locks.renew(ORG, NAME, "t", TTL)
+    assert info.value.field == "token"
