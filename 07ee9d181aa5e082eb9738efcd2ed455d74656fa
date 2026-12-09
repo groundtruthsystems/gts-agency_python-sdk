@@ -1,0 +1,1 @@
+phase-2-task-3 Facade tests (agency_sdk/test/test_locks_facade.py) for TS-24 (no Redis env/import), TS-25 (no public renew, never sent), TS-26 (stable structures.locks, no I/O at construction, constructor signature, exports, shared modules unmodified vs main). Red: 13 fail before wiring.
