@@ -335,7 +335,7 @@
           "id": "phase-3a-task-7",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md: phase verification and checkpoint.",
-          "status": "backlog",
+          "status": "doing",
           "depends_on": [
             "phase-3a-task-6"
           ]
