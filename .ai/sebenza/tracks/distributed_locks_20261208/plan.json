@@ -240,7 +240,7 @@
           "id": "phase-3a-task-3",
           "name": "Pin the server's contract fixture",
           "description": "Replace the SDK's own fixtures with an unchanged copy of structures_locks_contract.json from gts-agency 9de4ba37 plus its source commit and sha256, a test that fails on drift, an offline replay of every mappable step, and an integration suite that loads it.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/test/fixtures/locks/",
             "agency_sdk/test/test_locks_contract.py",
@@ -248,7 +248,8 @@
           ],
           "depends_on": [
             "phase-3a-task-2"
-          ]
+          ],
+          "commit_sha": "5032c66"
         },
         {
           "id": "phase-3a-task-4",
