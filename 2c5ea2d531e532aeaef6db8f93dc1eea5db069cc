@@ -1,0 +1,1 @@
+phase-1-task-2 Implement locks_dto.py: LockAction (renew reserved), LockError tree (not HTTPError), AcquireResult with token repr=False/exclude=True and hide_input_in_errors, validators, in-package _uuid7 via secrets, parse_acquire/parse_release/parse_held/parse_timestamp accepting only handover shapes. 95 tests pass, 100% coverage, mypy strict/black/bandit clean.
