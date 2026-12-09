@@ -13,7 +13,7 @@
       "track_id": "distributed_locks_20261208",
       "type": "feature",
       "description": "Distributed named lock (SDK half): client.structures.locks (try_acquire / is_held / release) calling comand's Structures API, per the approved solution handover.",
-      "status": "doing",
+      "status": "done",
       "blocked_reason": null,
       "origin": {
         "inbox_item_id": "01M9BEP9KW4MTA1WTE4574X5NQ",
@@ -21,7 +21,7 @@
         "branch": "factory/gts-agency-python-sdk-c25930"
       },
       "created_at": "2026-12-08T22:45:00Z",
-      "updated_at": "2026-12-09T15:34:57Z",
+      "updated_at": "2026-12-09T15:35:27Z",
       "design_path": "./tracks/distributed_locks_20261208/design.md",
       "test_plan_path": "./tracks/distributed_locks_20261208/test-plan.md",
       "phases_summary": [
