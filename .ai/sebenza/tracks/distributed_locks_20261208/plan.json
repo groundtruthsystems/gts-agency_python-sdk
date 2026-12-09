@@ -213,12 +213,13 @@
           "id": "phase-3a-task-1",
           "name": "Write tests for the frozen contract",
           "description": "Rewrite the unit and facade tests for the required organisation_id, enveloped replies, the 200-character name rule, the contract's error codes, renew, and a 400 after a lost reply.",
-          "status": "doing",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_locks_dto.py",
             "agency_sdk/test/test_locks_client.py",
             "agency_sdk/test/test_locks_facade.py"
-          ]
+          ],
+          "commit_sha": "ac4293d"
         },
         {
           "id": "phase-3a-task-2",

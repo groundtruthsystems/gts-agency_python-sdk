@@ -21,7 +21,7 @@
         "branch": "factory/gts-agency-python-sdk-c25930"
       },
       "created_at": "2026-12-08T22:45:00Z",
-      "updated_at": "2026-12-09T14:40:10Z",
+      "updated_at": "2026-12-09T14:41:18Z",
       "design_path": "./tracks/distributed_locks_20261208/design.md",
       "test_plan_path": "./tracks/distributed_locks_20261208/test-plan.md",
       "phases_summary": [
@@ -64,16 +64,16 @@
       ],
       "progress": {
         "total_tasks": 26,
-        "completed_tasks": 15,
-        "percentage": 58
+        "completed_tasks": 16,
+        "percentage": 62
       },
       "spec_path": "./tracks/distributed_locks_20261208/spec.md",
       "plan_path": "./tracks/distributed_locks_20261208/plan.json",
       "current_phase_id": "phase-3a",
       "request": {
-        "request_id": "01M9DKRZ6P3MDR6AQMT01NH7A0",
+        "request_id": "01M9DKZ207NAWDDB5E0CFEMFNJ",
         "status": "open",
-        "raised_at": "2026-12-09T14:37:00Z"
+        "raised_at": "2026-12-09T14:40:19Z"
       }
     }
   ]
