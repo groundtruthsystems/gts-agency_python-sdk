@@ -237,11 +237,11 @@
           "depends_on": [
             "phase-4-task-1"
           ],
-          "blocked_reason": "Local comand (gts-local-environment, :13001) answers 404 on /api/structures/locks: the gts-agency locks build is not deployed, so TS-30..36, 38, 40 cannot run (handover §0: never mark them passed).",
+          "blocked_reason": "Frozen comand contract (crates/comand/tests/fixtures/structures_locks_contract.json) diverges from the SDK: organisation required, enveloped success, name max 200, lease_ended without expires_at, limit_exceeded/TOO_MANY_REQUESTS codes. Fix is outside this task's boundary (plan revision needed); comand also answers 503 backend_unavailable for org 2 (gate/Redis).",
           "request": {
-            "request_id": "01M9CBZ766PWEA6QJ6ZBPF87HS",
+            "request_id": "01M9DKFYDBFKGJ2HRPZQFNQ7RP",
             "status": "open",
-            "raised_at": "2026-12-09T03:01:22Z"
+            "raised_at": "2026-12-09T14:32:04Z"
           }
         },
         {
@@ -252,7 +252,12 @@
         }
       ],
       "status": "blocked",
-      "blocked_reason": "Local comand (gts-local-environment, :13001) answers 404 on /api/structures/locks: the gts-agency locks build is not deployed, so TS-30..36, 38, 40 cannot run (handover §0: never mark them passed)."
+      "blocked_reason": "Frozen comand contract (crates/comand/tests/fixtures/structures_locks_contract.json) diverges from the SDK: organisation required, enveloped success, name max 200, lease_ended without expires_at, limit_exceeded/TOO_MANY_REQUESTS codes. Fix is outside this task's boundary (plan revision needed); comand also answers 503 backend_unavailable for org 2 (gate/Redis).",
+      "request": {
+        "request_id": "01M9DKG3RA9WR5FFZT13Z1P6XH",
+        "status": "open",
+        "raised_at": "2026-12-09T14:32:10Z"
+      }
     },
     {
       "id": "phase-5",

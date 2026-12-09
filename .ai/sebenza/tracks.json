@@ -21,7 +21,7 @@
         "branch": "factory/gts-agency-python-sdk-c25930"
       },
       "created_at": "2026-12-08T22:45:00Z",
-      "updated_at": "2026-12-09T03:01:21Z",
+      "updated_at": "2026-12-09T14:31:52Z",
       "design_path": "./tracks/distributed_locks_20261208/design.md",
       "test_plan_path": "./tracks/distributed_locks_20261208/test-plan.md",
       "phases_summary": [
@@ -47,7 +47,7 @@
           "id": "phase-4",
           "name": "Integration against comand (gts-local-environment)",
           "status": "blocked",
-          "blocked_reason": "Local comand (gts-local-environment, :13001) answers 404 on /api/structures/locks: the gts-agency locks build is not deployed, so TS-30..36, 38, 40 cannot run (handover \u00a70: never mark them passed)."
+          "blocked_reason": "Frozen comand contract (crates/comand/tests/fixtures/structures_locks_contract.json) diverges from the SDK: organisation required, enveloped success, name max 200, lease_ended without expires_at, limit_exceeded/TOO_MANY_REQUESTS codes. Fix is outside this task's boundary (plan revision needed); comand also answers 503 backend_unavailable for org 2 (gate/Redis)."
         },
         {
           "id": "phase-5",
@@ -66,7 +66,7 @@
       "current_phase_id": "phase-4",
       "request": {
         "request_id": "01M9CB87WDEWYBD519JKN02W1W",
-        "status": "open",
+        "status": "resolved",
         "raised_at": "2026-12-09T02:48:49Z"
       }
     }
