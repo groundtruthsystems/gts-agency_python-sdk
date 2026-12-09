@@ -33,22 +33,25 @@
           "id": "phase-1-task-3",
           "name": "Execute test scenarios TS-02, TS-08, TS-28",
           "description": "Run the parser, UUIDv7 and timestamp scenarios against the new DTO module.",
-          "status": "backlog",
+          "status": "done",
           "test_scenarios": [
             "TS-02",
             "TS-08",
             "TS-28"
-          ]
+          ],
+          "commit_sha": "2c5ea2d"
         },
         {
           "id": "phase-1-task-4",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md: phase verification and checkpoint.",
-          "status": "backlog"
+          "status": "done",
+          "commit_sha": "ad6db5a"
         }
       ],
-      "status": "doing",
-      "blocked_reason": null
+      "status": "done",
+      "blocked_reason": null,
+      "checkpoint_sha": "ad6db5a"
     },
     {
       "id": "phase-2",

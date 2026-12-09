@@ -21,14 +21,14 @@
         "branch": "factory/gts-agency-python-sdk-c25930"
       },
       "created_at": "2026-12-08T22:45:00Z",
-      "updated_at": "2026-12-09T02:51:51Z",
+      "updated_at": "2026-12-09T02:52:25Z",
       "design_path": "./tracks/distributed_locks_20261208/design.md",
       "test_plan_path": "./tracks/distributed_locks_20261208/test-plan.md",
       "phases_summary": [
         {
           "id": "phase-1",
           "name": "DTOs, exceptions, validation and UUIDv7",
-          "status": "doing",
+          "status": "done",
           "blocked_reason": null
         },
         {
@@ -58,12 +58,12 @@
       ],
       "progress": {
         "total_tasks": 19,
-        "completed_tasks": 2,
-        "percentage": 11
+        "completed_tasks": 4,
+        "percentage": 21
       },
       "spec_path": "./tracks/distributed_locks_20261208/spec.md",
       "plan_path": "./tracks/distributed_locks_20261208/plan.json",
-      "current_phase_id": "phase-1",
+      "current_phase_id": "phase-2",
       "request": {
         "request_id": "01M9CB87WDEWYBD519JKN02W1W",
         "status": "open",
