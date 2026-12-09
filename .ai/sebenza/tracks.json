@@ -52,7 +52,7 @@
         {
           "id": "phase-4",
           "name": "Integration against comand (gts-local-environment)",
-          "status": "doing",
+          "status": "done",
           "blocked_reason": null
         },
         {
@@ -64,12 +64,12 @@
       ],
       "progress": {
         "total_tasks": 26,
-        "completed_tasks": 23,
-        "percentage": 88
+        "completed_tasks": 24,
+        "percentage": 92
       },
       "spec_path": "./tracks/distributed_locks_20261208/spec.md",
       "plan_path": "./tracks/distributed_locks_20261208/plan.json",
-      "current_phase_id": "phase-4",
+      "current_phase_id": "phase-5",
       "request": {
         "request_id": "01M9DKZ207NAWDDB5E0CFEMFNJ",
         "status": "resolved",
