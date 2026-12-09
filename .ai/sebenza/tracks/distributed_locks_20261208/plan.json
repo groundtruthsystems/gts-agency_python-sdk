@@ -163,40 +163,45 @@
           "id": "phase-3-task-1",
           "name": "Write docs/locks.md, README section and CLAUDE.md entry",
           "description": "Document the lock API, outcome handling, TTL headroom, advisory is_held, opaque non-PHI names, NTP and the minimum comand version.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "docs/locks.md",
             "README.md",
             "CLAUDE.md"
-          ]
+          ],
+          "commit_sha": "a593209"
         },
         {
           "id": "phase-3-task-2",
           "name": "Bump version to 0.0.4rc3",
           "description": "Set the package version to 0.0.4rc3 in pyproject.toml.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "pyproject.toml"
-          ]
+          ],
+          "commit_sha": "fdd83a4"
         },
         {
           "id": "phase-3-task-3",
           "name": "Execute test scenario TS-29",
           "description": "Check docs/locks.md against the TS-29 checklist.",
-          "status": "backlog",
+          "status": "done",
           "test_scenarios": [
             "TS-29"
-          ]
+          ],
+          "commit_sha": "fdd83a4"
         },
         {
           "id": "phase-3-task-4",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md: phase verification and checkpoint.",
-          "status": "backlog"
+          "status": "done",
+          "commit_sha": "586ca8d"
         }
       ],
-      "status": "backlog",
-      "blocked_reason": null
+      "status": "done",
+      "blocked_reason": null,
+      "checkpoint_sha": "586ca8d"
     },
     {
       "id": "phase-4",
