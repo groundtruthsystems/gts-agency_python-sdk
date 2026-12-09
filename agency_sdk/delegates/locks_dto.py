@@ -1,7 +1,8 @@
 """DTOs, validators and reply parsing for the distributed named lock (comand Structures API).
 
 Nothing here talks to the network. Every check runs before a request is built, and every reply is parsed
-strictly against the shapes comand documents: anything else raises :class:`LockError` rather than being
+strictly against comand's frozen contract (``crates/comand/tests/fixtures/structures_locks_contract.json``, pinned
+in ``agency_sdk/test/fixtures/locks/``): anything else raises :class:`LockError` rather than being
 read as success. No message, ``repr`` or pydantic error carries an owner token, a lock name or a
 ``request_id``.
 """
@@ -14,7 +15,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,2000}")
+# comand's LockName rule (service/structures/locks/model.rs): ^[A-Za-z0-9_-]{1,200}$
+_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,200}")
 _UUID7_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 _MAX_TOKEN_LEN = 64
 _MAX_TTL_MS = 86_400_000
@@ -22,10 +24,7 @@ _ONE_MS = timedelta(milliseconds=1)
 
 
 class LockAction:
-    """The ``action`` values of ``POST /api/structures/locks/_command``.
-
-    ``RENEW`` is reserved: comand has not settled its shape, so the SDK never sends it.
-    """
+    """The ``action`` values of ``POST /api/structures/locks/_command``; each reply echoes its request's."""
 
     ACQUIRE = "acquire"
     RELEASE = "release"
@@ -45,11 +44,29 @@ class LockValidationError(LockError):
 
 
 class LockAuthError(LockError):
-    """The credential was refused (401/403), by comand or by the identity provider."""
+    """The caller may not use these locks: refused by the identity provider, or by comand with 401, 403 or 404.
+
+    ``status`` is comand's HTTP status and ``code`` its error code (``details.code`` such as ``forbidden``, else
+    ``error.type`` such as ``NOT_FOUND``), so a caller can tell "missing permission" (403 ``forbidden``) from
+    "not a member of the organisation" (404). Both are ``None`` for an identity-provider refusal.
+    """
+
+    def __init__(self, message: str, *, status: int | None = None, code: str | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
 
 
 class LockQuotaExceeded(LockError):
-    """comand refused the call because the organisation's lock quota or capacity is used up."""
+    """comand refused the acquire because a live-lock limit is reached; not retried.
+
+    ``limit`` names it: ``"scope"`` (this organisation's live locks) or ``"global"`` (all of comand's), or
+    ``None`` when comand names neither.
+    """
+
+    def __init__(self, limit: str | None) -> None:
+        super().__init__("lock limit exceeded")
+        self.limit = limit
 
 
 class LockRateLimited(LockError):
@@ -73,9 +90,12 @@ class LockOutcomeUnknown(LockError):
 
 
 class LockLeaseEnded(LockError):
-    """A retried acquire found that the lease granted to its ``request_id`` has already ended."""
+    """A retried acquire found that the lease granted to its ``request_id`` has already ended.
 
-    def __init__(self, request_id: str, expires_at: datetime) -> None:
+    ``expires_at`` is when it ended, or ``None``: comand's contract does not send it.
+    """
+
+    def __init__(self, request_id: str, expires_at: datetime | None = None) -> None:
         super().__init__("lock lease already ended")
         self.request_id = request_id
         self.expires_at = expires_at
@@ -96,11 +116,27 @@ class AcquireResult(BaseModel):
     replayed: bool = False
 
 
+class RenewResult(BaseModel):
+    """Outcome of ``renew``. ``renewed=False`` means the token is wrong or the lease already ended."""
+
+    model_config = ConfigDict(frozen=True)
+
+    renewed: bool
+    expires_at: datetime | None = None
+
+
 # --- validators -----------------------------------------------------------------------------------
 
 
+def validate_organisation(organisation_id: object) -> int:
+    """Return ``organisation_id`` if it is an ``int`` (not a ``bool``), else raise ``field="organisation"``."""
+    if isinstance(organisation_id, int) and not isinstance(organisation_id, bool):
+        return organisation_id
+    raise LockValidationError("organisation")
+
+
 def validate_name(name: object) -> str:
-    """Return ``name`` if it is 1–2000 characters of ``[A-Za-z0-9_-]``, else raise ``field="name"``."""
+    """Return ``name`` if it is 1–200 characters of ``[A-Za-z0-9_-]``, else raise ``field="name"``."""
     if isinstance(name, str) and _NAME_RE.fullmatch(name):
         return name
     raise LockValidationError("name")
@@ -173,21 +209,32 @@ def _enveloped_payload(body: object, action: str) -> dict[str, Any] | None:
 
 
 def parse_acquire(body: object) -> AcquireResult:
-    """Parse an acquire reply: flat ``{acquired: true, token, expires_at, replayed}`` or enveloped refusal."""
-    refusal = _enveloped_payload(body, LockAction.ACQUIRE)
-    if refusal is not None:
-        if refusal.get("acquired") is False:
-            return AcquireResult(acquired=False)
+    """Parse ``{action: "acquire", payload: {acquired: true, token, expires_at, replayed}}`` or ``{acquired: false}``."""
+    payload = _enveloped_payload(body, LockAction.ACQUIRE)
+    if payload is None:
         raise _unexpected()
-    if not isinstance(body, dict) or body.get("acquired") is not True or "action" in body:
+    if payload.get("acquired") is False:
+        return AcquireResult(acquired=False)
+    if payload.get("acquired") is not True:
         raise _unexpected()
-    token = body.get("token")
-    replayed = body.get("replayed", False)
+    token = payload.get("token")
+    replayed = payload.get("replayed", False)
     if not isinstance(token, str) or not 1 <= len(token) <= _MAX_TOKEN_LEN or not isinstance(replayed, bool):
         raise _unexpected()
     return AcquireResult(
-        acquired=True, token=token, expires_at=parse_timestamp(body.get("expires_at")), replayed=replayed
+        acquired=True, token=token, expires_at=parse_timestamp(payload.get("expires_at")), replayed=replayed
     )
+
+
+def parse_renew(body: object) -> RenewResult:
+    """Parse ``{action: "renew", payload: {renewed: true, expires_at}}`` or ``{renewed: false}``."""
+    payload = _enveloped_payload(body, LockAction.RENEW)
+    renewed = payload.get("renewed") if payload is not None else None
+    if renewed is False:
+        return RenewResult(renewed=False)
+    if renewed is not True or payload is None:
+        raise _unexpected()
+    return RenewResult(renewed=True, expires_at=parse_timestamp(payload.get("expires_at")))
 
 
 def parse_release(body: object) -> bool:

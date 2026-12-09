@@ -15,6 +15,7 @@ from agency_sdk.delegates.locks_dto import (
     LockQuotaExceeded,
     LockRateLimited,
     LockValidationError,
+    RenewResult,
 )
 
 __all__ = [
@@ -30,5 +31,6 @@ __all__ = [
     "LockQuotaExceeded",
     "LockRateLimited",
     "LockValidationError",
+    "RenewResult",
     "UploadLimits",
 ]

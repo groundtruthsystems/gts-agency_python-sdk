@@ -1,8 +1,10 @@
 """Distributed named lock client for comand's Structures API (``client.structures.locks``).
 
-Agents never talk to Redis: every call goes to comand with the client's bearer token. ``try_acquire`` retries a
-lost reply under one ``request_id`` so comand replays the original outcome instead of granting twice; ``is_held``
-and ``release`` are sent exactly once. Per-method retry and error rules are in ``docs/locks.md``.
+Agents never talk to Redis: every call goes to comand with the client's bearer token and the caller's organisation.
+``try_acquire`` retries a lost reply under one ``request_id`` so comand replays the original outcome instead of
+granting twice; ``renew`` retries with the same token, which is safe because a renew only ever extends a lease;
+``is_held`` and ``release`` are sent exactly once. The wire shapes are comand's frozen contract (pinned in
+``agency_sdk/test/fixtures/locks/``); per-method retry and error rules are in ``docs/locks.md``.
 
 Secrecy: no ``requests`` exception is ever chained to a lock error (they can carry request headers and the
 client secret), errors are raised only after leaving the ``except`` block, and logs carry only the operation,
@@ -13,8 +15,8 @@ import logging
 import math
 import time
 from collections.abc import Callable
-from datetime import timedelta
-from typing import Any, Protocol
+from datetime import datetime, timedelta
+from typing import Any, Protocol, TypeVar
 
 import requests
 
@@ -29,13 +31,16 @@ from agency_sdk.delegates.locks_dto import (
     LockQuotaExceeded,
     LockRateLimited,
     LockValidationError,
+    RenewResult,
     _uuid7,
     parse_acquire,
     parse_held,
     parse_release,
+    parse_renew,
     parse_timestamp,
     ttl_to_ms,
     validate_name,
+    validate_organisation,
     validate_request_id,
     validate_token,
 )
@@ -43,17 +48,21 @@ from agency_sdk.delegates.session_templates_client import _retry_after
 
 _LOG = logging.getLogger(__name__)
 
-_ACQUIRE_DEADLINE_S = 5.0
-_ACQUIRE_MAX_ATTEMPTS = 3
+_COMMAND_DEADLINE_S = 5.0
+_COMMAND_MAX_ATTEMPTS = 3
 _ATTEMPT_TIMEOUT_S = 2.0
 _RETRY_SLEEP_S = 0.2
 _SINGLE_SHOT_TIMEOUT = (2, 5)
-_KNOWN_FIELDS = frozenset({"name", "token", "ttl", "request_id"})
-_QUOTA_CODES = frozenset({"quota_exceeded", "capacity_exceeded"})
+_KNOWN_FIELDS = frozenset({"name", "token", "ttl", "request_id", "organisation"})
+_FIELD_ALIASES = {"ttl_ms": "ttl"}
+_LIMITS = frozenset({"scope", "global"})
 
 _OP_ACQUIRE = "acquire"
+_OP_RENEW = "renew"
 _OP_RELEASE = "release"
 _OP_HELD = "is_held"
+
+_T = TypeVar("_T")
 
 
 class _TokenSupplier(Protocol):
@@ -81,8 +90,8 @@ class _Sent:
         return str(self.response.status_code) if self.response is not None else str(self.failure)
 
 
-class _AcquireState:
-    """What the acquire attempts so far imply if retries run out."""
+class _AttemptState:
+    """What the attempts of one retried command so far imply if retries run out."""
 
     def __init__(self) -> None:
         self.ambiguous = False
@@ -95,7 +104,7 @@ class _AcquireState:
         if status is None or status == 504:
             self.ambiguous = True
 
-    def exhausted(self, request_id: str) -> LockError:
+    def exhausted(self, request_id: str | None) -> LockError:
         if self.ambiguous:
             return LockOutcomeUnknown(request_id)
         if self.all_unavailable:
@@ -104,7 +113,10 @@ class _AcquireState:
 
 
 class LocksClient:
-    """Try-acquire, check and release TTL-bounded named locks held by comand.
+    """Try-acquire, check, renew and release TTL-bounded named locks held by comand.
+
+    Every method takes the caller's ``organisation_id`` first, as the other delegates' ``list`` does; comand
+    never reads it from the token.
 
     Args:
         token_supplier: The client's ``CredentialsSupplier`` (anything with ``bearer_token()``).
@@ -129,14 +141,17 @@ class LocksClient:
         self._clock = clock or time.monotonic
         self._sleep = sleep or time.sleep
 
-    def try_acquire(self, name: str, ttl: timedelta | None = None, *, request_id: str | None = None) -> AcquireResult:
+    def try_acquire(
+        self, organisation_id: int, name: str, ttl: timedelta | None = None, *, request_id: str | None = None
+    ) -> AcquireResult:
         """Try once to take the lock ``name`` for ``ttl``; never waits for another holder.
 
         A lost reply is retried (at most 3 attempts within a best-effort 5 s) under the same ``request_id``, so a
         retry that lands after comand committed returns the original grant with ``replayed=True``.
 
         Args:
-            name: 1–2000 characters of ``[A-Za-z0-9_-]``. Use opaque, non-PHI names: they travel in URLs.
+            organisation_id: The organisation the lock belongs to.
+            name: 1–200 characters of ``[A-Za-z0-9_-]``. Use opaque, non-PHI names: they travel in URLs.
             ttl: Required lease length, > 0 and ≤ 24 h; rounded up to whole milliseconds.
             request_id: Optional canonical UUIDv7; generated when omitted.
 
@@ -149,23 +164,42 @@ class LocksClient:
             LockLeaseEnded: A retry found the lease for this ``request_id`` already ended.
             LockBackendUnavailable, LockRateLimited, LockQuotaExceeded, LockAuthError, LockError: see docs/locks.md.
         """
-        name = validate_name(name)
-        ttl_ms = ttl_to_ms(ttl)
+        org = validate_organisation(organisation_id)
+        payload = {"name": validate_name(name), "ttl_ms": ttl_to_ms(ttl)}
         rid = _uuid7() if request_id is None else validate_request_id(request_id)
-        body = {"action": LockAction.ACQUIRE, "payload": {"name": name, "ttl_ms": ttl_ms, "request_id": rid}}
-        bearer = self._bearer()
-        return self._acquire_loop(bearer, body, rid)
+        body = {"action": LockAction.ACQUIRE, "organisation": org, "payload": {**payload, "request_id": rid}}
+        return self._command_loop(_OP_ACQUIRE, body, rid, parse_acquire)
 
-    def is_held(self, name: str) -> bool:
+    def renew(self, organisation_id: int, name: str, token: str, ttl: timedelta | None = None) -> RenewResult:
+        """Extend the lease on ``name`` to at least ``ttl`` from now if ``token`` still holds it.
+
+        comand never shortens a lease, so a lost reply is retried (at most 3 attempts within 5 s) with the same
+        body. The token is unchanged.
+
+        Returns:
+            ``RenewResult(renewed=True, expires_at)``, or ``renewed=False`` for a wrong or expired token.
+
+        Raises:
+            LockValidationError: An argument is invalid (no network call is made).
+            LockOutcomeUnknown: comand may have renewed the lease; ``request_id`` is ``None``.
+            LockBackendUnavailable, LockRateLimited, LockQuotaExceeded, LockAuthError, LockError: see docs/locks.md.
+        """
+        org = validate_organisation(organisation_id)
+        payload = {"name": validate_name(name), "token": validate_token(token), "ttl_ms": ttl_to_ms(ttl)}
+        body = {"action": LockAction.RENEW, "organisation": org, "payload": payload}
+        return self._command_loop(_OP_RENEW, body, None, parse_renew)
+
+    def is_held(self, organisation_id: int, name: str) -> bool:
         """Report whether ``name`` is held right now. Advisory only: ``try_acquire`` alone decides.
 
         Sent once with no retry; changes neither the holder's token nor its expiry.
         """
-        name = validate_name(name)
-        sent = self._send_once(_OP_HELD, "GET", f"{self._base_url}/api/structures/locks/{name}")
+        org = validate_organisation(organisation_id)
+        url = f"{self._base_url}/api/structures/locks/{validate_name(name)}"
+        sent = self._send_once(_OP_HELD, "GET", url, params={"o": org})
         return parse_held(self._json(sent))
 
-    def release(self, name: str, token: str) -> bool:
+    def release(self, organisation_id: int, name: str, token: str) -> bool:
         """Release ``name`` if ``token`` is its current owner token. Sent exactly once, never retried.
 
         Returns:
@@ -174,9 +208,9 @@ class LocksClient:
         Raises:
             LockOutcomeUnknown: No usable reply; the lock may still be held until its TTL ends.
         """
-        name = validate_name(name)
-        token = validate_token(token)
-        body = {"action": LockAction.RELEASE, "payload": {"name": name, "token": token}}
+        org = validate_organisation(organisation_id)
+        payload = {"name": validate_name(name), "token": validate_token(token)}
+        body = {"action": LockAction.RELEASE, "organisation": org, "payload": payload}
         sent = self._send_once(_OP_RELEASE, "POST", self._command_url(), json=body)
         return parse_release(self._json(sent))
 
@@ -185,35 +219,45 @@ class LocksClient:
     def _command_url(self) -> str:
         return f"{self._base_url}/api/structures/locks/_command"
 
-    def _acquire_loop(self, bearer: str, body: dict[str, Any], request_id: str) -> AcquireResult:
-        deadline = self._clock() + _ACQUIRE_DEADLINE_S
-        state = _AcquireState()
-        for attempt in range(1, _ACQUIRE_MAX_ATTEMPTS + 1):
-            left = deadline - self._clock()
-            timeout = min(left, _ATTEMPT_TIMEOUT_S)
-            sent = self._send(_OP_ACQUIRE, attempt, bearer, "POST", self._command_url(), (timeout, timeout), body)
-            wait = self._acquire_retry_wait(sent, request_id)
+    def _command_loop(self, op: str, body: dict[str, Any], request_id: str | None, parse: Callable[[object], _T]) -> _T:
+        bearer = self._bearer()
+        deadline = self._clock() + _COMMAND_DEADLINE_S
+        state = _AttemptState()
+        for attempt in range(1, _COMMAND_MAX_ATTEMPTS + 1):
+            timeout = min(deadline - self._clock(), _ATTEMPT_TIMEOUT_S)
+            sent = self._send(op, attempt, bearer, "POST", self._command_url(), (timeout, timeout), json=body)
+            wait = self._retry_wait(op, sent, state, request_id)
             if wait is None:
-                return parse_acquire(self._json(sent))
+                return parse(self._json(sent))
             state.note(sent)
-            if attempt == _ACQUIRE_MAX_ATTEMPTS or wait >= deadline - self._clock():
+            if attempt == _COMMAND_MAX_ATTEMPTS or wait >= deadline - self._clock():
                 break
             self._sleep(wait)
         raise state.exhausted(request_id)
 
-    def _acquire_retry_wait(self, sent: _Sent, request_id: str) -> float | None:
+    def _retry_wait(self, op: str, sent: _Sent, state: _AttemptState, request_id: str | None) -> float | None:
         """Seconds to wait before retrying, ``None`` for a 200, or raise the final mapped error."""
         response = sent.response
         if response is None or response.status_code in (503, 504):
             return _RETRY_SLEEP_S
         if response.status_code == 200:
             return None
-        if response.status_code == 429 and _error_code(_body(response)) not in _QUOTA_CODES:
+        if response.status_code == 429:
             return _rate_limit_wait(response)
-        raise _map_error(_OP_ACQUIRE, response, request_id)
+        if response.status_code == 400 and state.ambiguous:
+            # The earlier attempt may have applied; comand's 400 (request_id window or conflict) cannot say.
+            raise LockOutcomeUnknown(request_id)
+        raise _map_error(op, response, request_id)
 
-    def _send_once(self, op: str, method: str, url: str, json: dict[str, Any] | None = None) -> _Sent:
-        sent = self._send(op, 1, self._bearer(), method, url, _SINGLE_SHOT_TIMEOUT, json)
+    def _send_once(
+        self,
+        op: str,
+        method: str,
+        url: str,
+        json: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
+    ) -> _Sent:
+        sent = self._send(op, 1, self._bearer(), method, url, _SINGLE_SHOT_TIMEOUT, json=json, params=params)
         if sent.response is None:
             raise _no_reply(op)
         if sent.response.status_code != 200:
@@ -228,7 +272,9 @@ class LocksClient:
         method: str,
         url: str,
         timeout: tuple[float, float],
-        json: dict[str, Any] | None,
+        *,
+        json: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
     ) -> _Sent:
         kwargs: dict[str, Any] = {
             "headers": {"Authorization": f"Bearer {bearer}"},
@@ -237,6 +283,8 @@ class LocksClient:
         }
         if json is not None:
             kwargs["json"] = json
+        if params is not None:
+            kwargs["params"] = params
         started = self._clock()
         failure: str | None = None
         try:
@@ -284,18 +332,26 @@ def _body(response: requests.Response) -> object:
         return _NOT_JSON
 
 
+def _error(body: object) -> dict[str, Any]:
+    error = body.get("error") if isinstance(body, dict) else None
+    return error if isinstance(error, dict) else {}
+
+
 def _error_fields(body: object) -> dict[str, Any]:
-    """The error's own fields: flat ``{code, field, …}`` or the standard ``error.details`` envelope."""
-    if not isinstance(body, dict):
-        return {}
-    error = body.get("error")
-    details = error.get("details") if isinstance(error, dict) else None
-    return details if isinstance(details, dict) else body
+    """``error.details`` of comand's standard error envelope, or ``{}``."""
+    details = _error(body).get("details")
+    return details if isinstance(details, dict) else {}
 
 
 def _error_code(body: object) -> str | None:
     code = _error_fields(body).get("code")
     return code if isinstance(code, str) else None
+
+
+def _server_code(body: object) -> str | None:
+    """The most specific code comand sent: ``details.code``, else ``error.type``."""
+    error_type = _error(body).get("type")
+    return _error_code(body) or (error_type if isinstance(error_type, str) else None)
 
 
 def _rate_limit_wait(response: requests.Response) -> float:
@@ -319,39 +375,36 @@ def _map_error(op: str, response: requests.Response, request_id: str | None) -> 
     """Map a non-200, non-retried reply to exactly one lock error. Server text is never copied into it."""
     status = response.status_code
     body = _body(response)
-    code = _error_code(body)
-    if status in (401, 403):
-        return LockAuthError("credential refused by the lock service")
-    if status == 404:
-        return LockBackendUnavailable("lock service not found")
+    if status in (401, 403, 404):
+        return LockAuthError("lock access refused by comand", status=status, code=_server_code(body))
     if status == 400:
-        return _validation_error(code, _error_fields(body).get("field"))
+        return _validation_error(_error_fields(body).get("field"))
     if status == 409:
-        return _conflict_error(op, code, body, request_id)
+        return _conflict_error(op, body, request_id)
     if status == 429:
-        if code in _QUOTA_CODES:
-            return LockQuotaExceeded("lock quota exceeded")
         return LockRateLimited("lock service rate limit")
     if status >= 500:
-        return _no_reply(op) if op != _OP_ACQUIRE else LockOutcomeUnknown(request_id)
+        return _no_reply(op) if op not in (_OP_ACQUIRE, _OP_RENEW) else LockOutcomeUnknown(request_id)
     return LockError("unexpected reply from the lock service")
 
 
-def _validation_error(code: str | None, field: object) -> LockValidationError:
-    if code == "request_id_out_of_window":
-        return LockValidationError("request_id")
-    return LockValidationError(field if isinstance(field, str) and field in _KNOWN_FIELDS else "request")
+def _validation_error(field: object) -> LockValidationError:
+    name = _FIELD_ALIASES.get(field, field) if isinstance(field, str) else None
+    return LockValidationError(name if name in _KNOWN_FIELDS else "request")
 
 
-def _conflict_error(op: str, code: str | None, body: object, request_id: str | None) -> LockError:
-    if code == "request_id_conflict":
-        return LockValidationError("request_id")
+def _conflict_error(op: str, body: object, request_id: str | None) -> LockError:
+    code = _error_code(body)
+    if code == "limit_exceeded":
+        limit = _error_fields(body).get("field")
+        return LockQuotaExceeded(limit if limit in _LIMITS else None)
     if code == "lease_ended" and op == _OP_ACQUIRE and request_id is not None:
-        expires_at = _error_fields(body).get("expires_at")
-        try:
-            when = parse_timestamp(expires_at)
-        except LockError:
-            when = None
-        if when is not None:
-            return LockLeaseEnded(request_id, when)
+        return LockLeaseEnded(request_id, _optional_timestamp(_error_fields(body).get("expires_at")))
     return LockError("unexpected reply from the lock service")
+
+
+def _optional_timestamp(value: object) -> datetime | None:
+    try:
+        return parse_timestamp(value)
+    except LockError:
+        return None
