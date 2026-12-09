@@ -97,7 +97,7 @@ def comand():
     try:
         _locks().is_held(_org(), _name("probe"))
     except locks_dto.LockBackendUnavailable:
-        pytest.skip("comand does not serve /api/structures/locks yet (blocked on the gts-agency locks build)")
+        pytest.skip("comand's lock routes are closed (structures.locks disabled, or its Redis not ready)")
     except LockError as err:
         pytest.skip(f"comand locks probe failed: {type(err).__name__}")
     return True
@@ -214,8 +214,14 @@ def _shape(value: Any) -> Any:
     return None
 
 
+_CONTRACT_SEQUENCE = {"same_request_id_other_name": "phase2_request_id"}
+
+
 def _contract_reply(step_id: str) -> dict:
-    (step,) = [step for sequence in CONTRACT["sequences"] for step in sequence["steps"] if step["id"] == step_id]
+    """The reply for ``step_id`` in ``lock_lifecycle`` (or the sequence named above): step ids repeat across sequences."""
+    sequence_id = _CONTRACT_SEQUENCE.get(step_id, "lock_lifecycle")
+    (sequence,) = [sequence for sequence in CONTRACT["sequences"] if sequence["id"] == sequence_id]
+    (step,) = [step for step in sequence["steps"] if step["id"] == step_id]
     return step["response"]
 
 
