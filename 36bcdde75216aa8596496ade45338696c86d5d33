@@ -1,0 +1,1 @@
+phase-1-task-1 Write tests for lock DTOs. Added agency_sdk/test/test_locks_dto.py: exception tree, AcquireResult token redaction, name/token/ttl/request_id validators (TS-04..07 at unit level), UUIDv7 (TS-08), strict reply parsing (TS-02) and timestamps (TS-28). Why: TDD red phase for handover §5 step 1.
