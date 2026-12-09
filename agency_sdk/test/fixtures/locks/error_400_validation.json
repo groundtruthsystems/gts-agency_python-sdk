@@ -1,0 +1,11 @@
+{
+  "provenance": "provisional: hand-written from the solution handover \u00a72; replace with a captured reply (TS-36)",
+  "method": "acquire",
+  "status": 400,
+  "headers": {},
+  "body": {
+    "code": "validation_error",
+    "field": "ttl"
+  },
+  "expect": "LockValidationError"
+}

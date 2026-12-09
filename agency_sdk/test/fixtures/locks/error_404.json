@@ -1,0 +1,8 @@
+{
+  "provenance": "provisional: hand-written from the solution handover \u00a72; replace with a captured reply (TS-36)",
+  "method": "is_held",
+  "status": 404,
+  "headers": {},
+  "body": null,
+  "expect": "LockBackendUnavailable"
+}

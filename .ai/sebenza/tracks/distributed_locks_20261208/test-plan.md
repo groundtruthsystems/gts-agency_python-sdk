@@ -120,7 +120,7 @@ Priority: P0 = must pass to close; P1 = should; P2 = nice to have.
 - Unit and contract tests use stubbed `requests`, a fake clock and a fake `sleep`: no network and no real waits.
 - Contract fixtures record their provenance. Captured ones are scrubbed of tokens, org ids and headers; hand-written ones are marked provisional.
 - Integration uses a throwaway org and service account on gts-local-environment, with lock names unique per run.
-- TS-33, TS-34 and TS-38 need container control and comand-proxy. They skip locally when these are absent; the release run must have them.
+- TS-33 needs container control (`LOCKS_COMAND_RESTART_CMD`) and skips without it; the release run must have it. TS-34 and TS-38 drop the first reply in-process after comand received the request, which is what comand-proxy's drop-after-commit does, so they need no proxy (changed during implementation, phase-4-task-1).
 - Only integration tests use real 1–2 s TTLs.
 - Integration tests are excluded from the default run.
 

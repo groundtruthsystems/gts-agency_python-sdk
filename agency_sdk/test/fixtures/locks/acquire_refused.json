@@ -1,0 +1,13 @@
+{
+  "provenance": "provisional: hand-written from the solution handover \u00a72; replace with a captured reply (TS-36)",
+  "method": "acquire",
+  "status": 200,
+  "headers": {},
+  "body": {
+    "action": "acquire",
+    "payload": {
+      "acquired": false
+    }
+  },
+  "expect": "refused"
+}

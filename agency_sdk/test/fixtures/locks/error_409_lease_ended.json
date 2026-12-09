@@ -1,0 +1,11 @@
+{
+  "provenance": "provisional: hand-written from the solution handover \u00a72; replace with a captured reply (TS-36)",
+  "method": "acquire",
+  "status": 409,
+  "headers": {},
+  "body": {
+    "code": "lease_ended",
+    "expires_at": "2026-12-08T10:00:00.123Z"
+  },
+  "expect": "LockLeaseEnded"
+}
