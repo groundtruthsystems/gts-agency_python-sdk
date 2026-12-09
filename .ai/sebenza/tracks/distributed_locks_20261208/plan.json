@@ -225,7 +225,7 @@
           "id": "phase-3a-task-2",
           "name": "Conform locks_dto and locks_client to the contract and add renew",
           "description": "Send organisation/o, parse every _command reply as {action, payload}, cap names at 200, make LockLeaseEnded.expires_at optional, map the contract's codes (LockAuthError keeps status and code), add renew and RenewResult, and treat a 400 after a lost reply as LockOutcomeUnknown.",
-          "status": "doing",
+          "status": "done",
           "files": [
             "agency_sdk/delegates/locks_dto.py",
             "agency_sdk/delegates/locks_client.py",
@@ -233,7 +233,8 @@
           ],
           "depends_on": [
             "phase-3a-task-1"
-          ]
+          ],
+          "commit_sha": "2bb84f2"
         },
         {
           "id": "phase-3a-task-3",
