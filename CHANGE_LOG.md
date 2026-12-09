@@ -6,6 +6,10 @@
 
 ## Change Log
 
+### 2026-12-09 — Distributed named lock, SDK half (distributed_locks_20261208)
+
+`AgencyClient.structures.locks` gives agents TTL-bounded named locks held by comand (`try_acquire`, `renew`, `is_held`, `release`, each taking `organisation_id` first), so only one agent works on a resource at a time without any Redis access from the SDK. Acquire and renew retry lost replies within a 5 s budget and recover through comand's `request_id` replay, and ambiguous outcomes surface as `LockOutcomeUnknown` instead of a double grant. Errors are a dedicated `LockError` tree (not `HTTPError`), so tokens, bearer credentials and client secrets never ride along in exception chains, reprs or logs. The wire format is comand's frozen contract, pinned in the tests as an unchanged sha256-checked copy of gts-agency's fixture (9de4ba37); the build passed all 46 test scenarios, including the 50-way race and a comand-only restart against a local comand.
+
 ### 2026-12-09 — BREAKING (0.0.4rc4): `org` now required on all lock operations
 
 `client.structures.locks` now follows comand's frozen locks contract, pinned in the tests as an unchanged, sha256-checked copy of gts-agency's `structures_locks_contract.json` (9de4ba37). 0.0.4rc3 assumed comand took the organisation from the token, but comand requires it: `try_acquire`, `is_held` and `release`, and the new `renew(organisation_id, name, token, ttl) -> RenewResult` (which extends a lease and keeps the token), all take a required `organisation_id` first. Lock names are now capped at 200 characters, 401/403/404 raise `LockAuthError` with `status` and `code`, 409 `limit_exceeded` raises `LockQuotaExceeded(limit)`, `LockLeaseEnded.expires_at` may be `None`, and a 400 after a lost reply is `LockOutcomeUnknown`. See `docs/locks.md`.
