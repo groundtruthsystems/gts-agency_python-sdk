@@ -1,0 +1,298 @@
+{
+  "$schema": "sebenza-plan-v1",
+  "track_id": "distributed_locks_20261208",
+  "phases": [
+    {
+      "id": "phase-1",
+      "name": "DTOs, exceptions, validation and UUIDv7",
+      "tasks": [
+        {
+          "id": "phase-1-task-1",
+          "name": "Write tests for lock DTOs, validators, UUIDv7 and reply parser",
+          "description": "Red tests for AcquireResult redaction, the LockError tree, name/token/ttl/request_id validators, _uuid7 and strict reply-shape parsing.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_locks_dto.py"
+          ]
+        },
+        {
+          "id": "phase-1-task-2",
+          "name": "Implement locks_dto.py and validators",
+          "description": "Add AcquireResult, LockAction, the LockError tree, validators, _uuid7 and the reply parser in locks_dto.py.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/delegates/locks_dto.py"
+          ],
+          "depends_on": [
+            "phase-1-task-1"
+          ]
+        },
+        {
+          "id": "phase-1-task-3",
+          "name": "Execute test scenarios TS-02, TS-08, TS-28",
+          "description": "Run the parser, UUIDv7 and timestamp scenarios against the new DTO module.",
+          "status": "backlog",
+          "test_scenarios": [
+            "TS-02",
+            "TS-08",
+            "TS-28"
+          ]
+        },
+        {
+          "id": "phase-1-task-4",
+          "name": "Phase verification & checkpoint",
+          "description": "Per workflow.md: phase verification and checkpoint.",
+          "status": "backlog"
+        }
+      ],
+      "status": "backlog",
+      "blocked_reason": null
+    },
+    {
+      "id": "phase-2",
+      "name": "LocksClient, send loop, error mapping and wiring",
+      "tasks": [
+        {
+          "id": "phase-2-task-1",
+          "name": "Write tests for the acquire send loop and error mapping",
+          "description": "Red tests with stubbed requests, a fake clock and sleep for retries, deadline, 429 handling, method rules, secrecy and bearer-fetch failures.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_locks_client.py"
+          ]
+        },
+        {
+          "id": "phase-2-task-2",
+          "name": "Implement LocksClient and the send loop",
+          "description": "Add LocksClient with try_acquire, is_held and release, the injected-clock send loop and the code-keyed error mapper in locks_client.py.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/delegates/locks_client.py"
+          ],
+          "depends_on": [
+            "phase-2-task-1"
+          ]
+        },
+        {
+          "id": "phase-2-task-3",
+          "name": "Write tests for structures wiring, exports and no-Redis",
+          "description": "Red facade tests for client.structures.locks identity, exports, reserved renew, no redis import and unchanged existing modules.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_locks_facade.py"
+          ]
+        },
+        {
+          "id": "phase-2-task-4",
+          "name": "Wire StructuresClient into AgencyClient and export the API",
+          "description": "Set self.structures in AgencyClient.__init__ and export AcquireResult and the lock exceptions from agency_sdk.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/client.py",
+            "agency_sdk/__init__.py",
+            "agency_sdk/delegates/locks_client.py"
+          ],
+          "depends_on": [
+            "phase-2-task-3"
+          ]
+        },
+        {
+          "id": "phase-2-task-5",
+          "name": "Execute unit and static test scenarios",
+          "description": "Run every offline unit scenario for the client plus bandit, mypy strict and black.",
+          "status": "backlog",
+          "test_scenarios": [
+            "TS-01",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-09",
+            "TS-10",
+            "TS-11",
+            "TS-12",
+            "TS-13",
+            "TS-14",
+            "TS-15",
+            "TS-16",
+            "TS-17",
+            "TS-18",
+            "TS-19",
+            "TS-20",
+            "TS-21",
+            "TS-22",
+            "TS-23",
+            "TS-24",
+            "TS-25",
+            "TS-26",
+            "TS-27",
+            "TS-37",
+            "TS-39",
+            "TS-41",
+            "TS-42"
+          ]
+        },
+        {
+          "id": "phase-2-task-6",
+          "name": "Phase verification & checkpoint",
+          "description": "Per workflow.md: phase verification and checkpoint.",
+          "status": "backlog"
+        }
+      ],
+      "status": "backlog",
+      "blocked_reason": null
+    },
+    {
+      "id": "phase-3",
+      "name": "Docs and release metadata",
+      "tasks": [
+        {
+          "id": "phase-3-task-1",
+          "name": "Write docs/locks.md, README section and CLAUDE.md entry",
+          "description": "Document the lock API, outcome handling, TTL headroom, advisory is_held, opaque non-PHI names, NTP and the minimum comand version.",
+          "status": "backlog",
+          "files": [
+            "docs/locks.md",
+            "README.md",
+            "CLAUDE.md"
+          ]
+        },
+        {
+          "id": "phase-3-task-2",
+          "name": "Bump version to 0.0.4rc3",
+          "description": "Set the package version to 0.0.4rc3 in pyproject.toml.",
+          "status": "backlog",
+          "files": [
+            "pyproject.toml"
+          ]
+        },
+        {
+          "id": "phase-3-task-3",
+          "name": "Execute test scenario TS-29",
+          "description": "Check docs/locks.md against the TS-29 checklist.",
+          "status": "backlog",
+          "test_scenarios": [
+            "TS-29"
+          ]
+        },
+        {
+          "id": "phase-3-task-4",
+          "name": "Phase verification & checkpoint",
+          "description": "Per workflow.md: phase verification and checkpoint.",
+          "status": "backlog"
+        }
+      ],
+      "status": "backlog",
+      "blocked_reason": null
+    },
+    {
+      "id": "phase-4",
+      "name": "Integration against comand (gts-local-environment)",
+      "tasks": [
+        {
+          "id": "phase-4-task-1",
+          "name": "Write the opt-in integration suite and contract fixtures",
+          "description": "Add -m integration tests for race, expiry, restart, lost reply, lease_ended, request_id scoping and fixture capture, skipping when comand or comand-proxy is absent.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_locks_integration.py",
+            "agency_sdk/test/fixtures/locks/"
+          ]
+        },
+        {
+          "id": "phase-4-task-2",
+          "name": "Execute integration scenarios",
+          "description": "Run the integration suite against the sibling comand build with comand-proxy; no P0 may be skipped.",
+          "status": "backlog",
+          "test_scenarios": [
+            "TS-30",
+            "TS-31",
+            "TS-32",
+            "TS-33",
+            "TS-34",
+            "TS-35",
+            "TS-36",
+            "TS-38",
+            "TS-40"
+          ],
+          "depends_on": [
+            "phase-4-task-1"
+          ]
+        },
+        {
+          "id": "phase-4-task-3",
+          "name": "Phase verification & checkpoint",
+          "description": "Per workflow.md: phase verification and checkpoint.",
+          "status": "backlog"
+        }
+      ],
+      "status": "backlog",
+      "blocked_reason": null
+    },
+    {
+      "id": "phase-5",
+      "name": "Final verification",
+      "tasks": [
+        {
+          "id": "phase-5-task-1",
+          "name": "Re-run the whole test plan",
+          "description": "Re-run all 42 scenarios against the finished feature and close any traceability gap.",
+          "status": "backlog",
+          "test_scenarios": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10",
+            "TS-11",
+            "TS-12",
+            "TS-13",
+            "TS-14",
+            "TS-15",
+            "TS-16",
+            "TS-17",
+            "TS-18",
+            "TS-19",
+            "TS-20",
+            "TS-21",
+            "TS-22",
+            "TS-23",
+            "TS-24",
+            "TS-25",
+            "TS-26",
+            "TS-27",
+            "TS-28",
+            "TS-29",
+            "TS-30",
+            "TS-31",
+            "TS-32",
+            "TS-33",
+            "TS-34",
+            "TS-35",
+            "TS-36",
+            "TS-37",
+            "TS-38",
+            "TS-39",
+            "TS-40",
+            "TS-41",
+            "TS-42"
+          ]
+        },
+        {
+          "id": "phase-5-task-2",
+          "name": "Phase verification & checkpoint",
+          "description": "Per workflow.md: phase verification and checkpoint.",
+          "status": "backlog"
+        }
+      ],
+      "status": "backlog",
+      "blocked_reason": null
+    }
+  ]
+}
