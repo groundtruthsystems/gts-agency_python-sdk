@@ -19,7 +19,11 @@ from agency_sdk.delegates.locks_client import LocksClient, StructuresClient
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 NAME = "job-1"
-ACQUIRED = {"acquired": True, "token": "tok", "expires_at": "2026-12-08T10:00:00.000Z", "replayed": False}
+ACQUIRED = {
+    "action": "acquire",
+    "payload": {"acquired": True, "token": "tok", "expires_at": "2026-12-08T10:00:00.000Z", "replayed": False},
+}
+ORG = 2
 
 
 @pytest.fixture
@@ -37,7 +41,7 @@ def test_ts26_structures_locks_is_stable_and_construction_makes_no_call(stub_req
 
 def test_ts26_locks_use_the_client_base_url_and_credentials(stub_requests, client):
     stub_requests.queue({"held": True})
-    assert client.structures.locks.is_held(NAME) is True
+    assert client.structures.locks.is_held(ORG, NAME) is True
     call = stub_requests.calls[0]
     assert call.url == f"https://comand.example/api/structures/locks/{NAME}"
     assert call.kwargs["headers"]["Authorization"] == "Bearer test-token"
@@ -96,9 +100,9 @@ def test_ts25_no_public_renew_and_renew_is_never_sent(stub_requests, client):
     stub_requests.queue(ACQUIRED)
     stub_requests.queue({"held": True})
     stub_requests.queue({"action": "release", "payload": {"released": True}})
-    result = locks.try_acquire(NAME, timedelta(seconds=5))
-    locks.is_held(NAME)
-    locks.release(NAME, result.token)
+    result = locks.try_acquire(ORG, NAME, timedelta(seconds=5))
+    locks.is_held(ORG, NAME)
+    locks.release(ORG, NAME, result.token)
     actions = [call.kwargs["json"]["action"] for call in stub_requests.calls if "json" in call.kwargs]
     assert actions == ["acquire", "release"]
 
@@ -113,9 +117,21 @@ def test_ts24_flow_needs_no_redis(monkeypatch, stub_requests, client):
     stub_requests.queue({"held": True})
     stub_requests.queue({"action": "release", "payload": {"released": True}})
     locks = client.structures.locks
-    token = locks.try_acquire(NAME, timedelta(seconds=5)).token
-    assert locks.is_held(NAME) is True
-    assert locks.release(NAME, token) is True
+    token = locks.try_acquire(ORG, NAME, timedelta(seconds=5)).token
+    assert locks.is_held(ORG, NAME) is True
+    assert locks.release(ORG, NAME, token) is True
     for module in (locks_client, locks_dto):
         source = pathlib.Path(module.__file__).read_text()
         assert "import redis" not in source and "from redis" not in source
+
+
+@pytest.mark.parametrize("method", ["try_acquire", "is_held", "release"])
+def test_ts23_organisation_id_comes_first_like_the_delegates_list(method):
+    from agency_sdk.delegates.graphs_client import AgencyGraphsClient
+
+    expected = list(inspect.signature(AgencyGraphsClient.list).parameters)[1]
+    params = inspect.signature(getattr(LocksClient, method)).parameters
+    first = list(params)[1]
+    assert first == expected == "organisation_id"
+    assert params[first].annotation in (int, "int")
+    assert params[first].default is inspect.Parameter.empty

@@ -53,6 +53,10 @@ def test_exception_attributes():
     when = datetime(2026, 12, 8, tzinfo=UTC)
     ended = LockLeaseEnded("rid", when)
     assert (ended.request_id, ended.expires_at) == ("rid", when)
+    assert LockLeaseEnded("rid").expires_at is None
+    assert LockLeaseEnded("rid", None).expires_at is None
+    assert LockQuotaExceeded("scope").limit == "scope"
+    assert LockQuotaExceeded(None).limit is None
 
 
 def test_outcome_unknown_message_omits_request_id():
@@ -113,14 +117,14 @@ def test_ttl_over_24h_rejected():
     assert info.value.field == "ttl"
 
 
-@pytest.mark.parametrize("name", ["", "a" * 2001, "job 1", "job.1", "job:1", "job/1", "jöb", "job\n", None, 42, b"job"])
+@pytest.mark.parametrize("name", ["", "a" * 201, "job 1", "job.1", "job:1", "job/1", "jöb", "job\n", None, 42, b"job"])
 def test_name_rejected(name):
     with pytest.raises(LockValidationError) as info:
         dto.validate_name(name)
     assert info.value.field == "name"
 
 
-@pytest.mark.parametrize("name", ["a", "Z" * 2000, "job-1_A9"])
+@pytest.mark.parametrize("name", ["a", "Z" * 200, "job-1_A9"])
 def test_name_accepted(name):
     assert dto.validate_name(name) == name
 
@@ -179,13 +183,26 @@ def test_uuid7_carries_current_millisecond_timestamp():
     assert before <= stamp <= after
 
 
+@pytest.mark.parametrize("org", [None, "2", 2.0, True, False, [2]])
+def test_organisation_rejected(org):
+    with pytest.raises(LockValidationError) as info:
+        dto.validate_organisation(org)
+    assert info.value.field == "organisation"
+
+
+@pytest.mark.parametrize("org", [1, 2, 10**12])
+def test_organisation_accepted(org):
+    assert dto.validate_organisation(org) == org
+
+
 # --- reply parsing (TS-02, TS-15 shapes, TS-28) ---------------------------------------------------
 
 EXPIRES = "2026-12-08T10:00:00.123Z"
 
 
-def test_parse_flat_acquire_success():
-    result = dto.parse_acquire({"acquired": True, "token": CANARY_TOKEN, "expires_at": EXPIRES, "replayed": False})
+def test_parse_enveloped_acquire_success():
+    payload = {"acquired": True, "token": CANARY_TOKEN, "expires_at": EXPIRES, "replayed": False}
+    result = dto.parse_acquire({"action": "acquire", "payload": payload})
     assert result.acquired is True
     assert result.token == CANARY_TOKEN
     assert result.expires_at == datetime(2026, 12, 8, 10, 0, 0, 123000, tzinfo=UTC)
@@ -193,7 +210,9 @@ def test_parse_flat_acquire_success():
 
 
 def test_parse_acquire_replayed_passes_through():
-    result = dto.parse_acquire({"acquired": True, "token": "t", "expires_at": EXPIRES, "replayed": True})
+    result = dto.parse_acquire(
+        {"action": "acquire", "payload": {"acquired": True, "token": "t", "expires_at": EXPIRES, "replayed": True}}
+    )
     assert result.replayed is True
 
 
@@ -205,15 +224,16 @@ def test_parse_enveloped_not_acquired():
 @pytest.mark.parametrize(
     "body",
     [
-        {"action": "acquire", "payload": {"acquired": True, "token": "t", "expires_at": EXPIRES, "replayed": False}},
-        {"acquired": True, "expires_at": EXPIRES, "replayed": False},  # no token
-        {"acquired": True, "token": "", "expires_at": EXPIRES, "replayed": False},
-        {"acquired": True, "token": "t", "replayed": False},  # no expires_at
-        {"acquired": True, "token": "t", "expires_at": "2026-12-08T10:00:00", "replayed": False},  # naive
-        {"acquired": True, "token": "t", "expires_at": "not-a-date", "replayed": False},
-        {"acquired": True, "token": "t", "expires_at": EXPIRES, "replayed": "yes"},
-        {"acquired": "true", "token": "t", "expires_at": EXPIRES},
-        {"acquired": False},  # flat refusal is not a handover shape
+        {"acquired": True, "token": "t", "expires_at": EXPIRES, "replayed": False},  # flat: not the contract
+        {"acquired": False},
+        {"action": "acquire", "payload": {"acquired": True, "expires_at": EXPIRES, "replayed": False}},  # no token
+        {"action": "acquire", "payload": {"acquired": True, "token": "", "expires_at": EXPIRES, "replayed": False}},
+        {"action": "acquire", "payload": {"acquired": True, "token": "t", "replayed": False}},  # no expires_at
+        {"action": "acquire", "payload": {"acquired": True, "token": "t", "expires_at": "2026-12-08T10:00:00"}},
+        {"action": "acquire", "payload": {"acquired": True, "token": "t", "expires_at": "not-a-date"}},
+        {"action": "acquire", "payload": {"acquired": True, "token": "t", "expires_at": EXPIRES, "replayed": "yes"}},
+        {"action": "acquire", "payload": {"acquired": "true", "token": "t", "expires_at": EXPIRES}},
+        {"action": "release", "payload": {"acquired": True, "token": "t", "expires_at": EXPIRES}},
         {"action": "release", "payload": {"acquired": False}},
         {"action": "acquire", "payload": {}},
         {"action": "acquire", "payload": None},
@@ -230,7 +250,9 @@ def test_parse_acquire_rejects_other_shapes(body):
 
 def test_parse_acquire_error_never_echoes_token():
     with pytest.raises(LockError) as info:
-        dto.parse_acquire({"acquired": True, "token": CANARY_TOKEN, "expires_at": "bad", "replayed": False})
+        dto.parse_acquire(
+            {"action": "acquire", "payload": {"acquired": True, "token": CANARY_TOKEN, "expires_at": "bad"}}
+        )
     assert CANARY_TOKEN not in str(info.value)
     assert CANARY_TOKEN not in repr(info.value.args)
     assert info.value.__cause__ is None and info.value.__context__ is None
