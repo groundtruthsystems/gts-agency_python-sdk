@@ -1,0 +1,1 @@
+phase-2-task-4 AgencyClient.__init__ sets self.structures = StructuresClient(...) (constructor signature unchanged, no I/O); agency_sdk exports AcquireResult, LockError and its seven subclasses. Facade tests 17 pass; mypy strict and black clean.
