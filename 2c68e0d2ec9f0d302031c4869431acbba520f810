@@ -1,0 +1,1 @@
+phase-2-task-1 Write tests for the acquire send loop and error mapping: agency_sdk/test/test_locks_client.py with FakeClock/FakeHttp covering TS-01,03-07,09-23,37,39,41,42 (retry rules, deadline, 429 Retry-After, per-method error table, secrecy canaries, bearer-fetch failures). Red: locks_client module absent.
