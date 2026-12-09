@@ -211,17 +211,18 @@
           "id": "phase-4-task-1",
           "name": "Write the opt-in integration suite and contract fixtures",
           "description": "Add -m integration tests for race, expiry, restart, lost reply, lease_ended, request_id scoping and fixture capture, skipping when comand or comand-proxy is absent.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_locks_integration.py",
             "agency_sdk/test/fixtures/locks/"
-          ]
+          ],
+          "commit_sha": "e111ea0"
         },
         {
           "id": "phase-4-task-2",
           "name": "Execute integration scenarios",
           "description": "Run the integration suite against the sibling comand build with comand-proxy; no P0 may be skipped.",
-          "status": "backlog",
+          "status": "blocked",
           "test_scenarios": [
             "TS-30",
             "TS-31",
@@ -235,7 +236,13 @@
           ],
           "depends_on": [
             "phase-4-task-1"
-          ]
+          ],
+          "blocked_reason": "Local comand (gts-local-environment, :13001) answers 404 on /api/structures/locks: the gts-agency locks build is not deployed, so TS-30..36, 38, 40 cannot run (handover §0: never mark them passed).",
+          "request": {
+            "request_id": "01M9CBZ766PWEA6QJ6ZBPF87HS",
+            "status": "open",
+            "raised_at": "2026-12-09T03:01:22Z"
+          }
         },
         {
           "id": "phase-4-task-3",
@@ -244,8 +251,8 @@
           "status": "backlog"
         }
       ],
-      "status": "backlog",
-      "blocked_reason": null
+      "status": "blocked",
+      "blocked_reason": "Local comand (gts-local-environment, :13001) answers 404 on /api/structures/locks: the gts-agency locks build is not deployed, so TS-30..36, 38, 40 cannot run (handover §0: never mark them passed)."
     },
     {
       "id": "phase-5",

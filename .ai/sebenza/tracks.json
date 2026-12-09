@@ -21,7 +21,7 @@
         "branch": "factory/gts-agency-python-sdk-c25930"
       },
       "created_at": "2026-12-08T22:45:00Z",
-      "updated_at": "2026-12-09T02:59:50Z",
+      "updated_at": "2026-12-09T03:01:21Z",
       "design_path": "./tracks/distributed_locks_20261208/design.md",
       "test_plan_path": "./tracks/distributed_locks_20261208/test-plan.md",
       "phases_summary": [
@@ -46,8 +46,8 @@
         {
           "id": "phase-4",
           "name": "Integration against comand (gts-local-environment)",
-          "status": "backlog",
-          "blocked_reason": null
+          "status": "blocked",
+          "blocked_reason": "Local comand (gts-local-environment, :13001) answers 404 on /api/structures/locks: the gts-agency locks build is not deployed, so TS-30..36, 38, 40 cannot run (handover \u00a70: never mark them passed)."
         },
         {
           "id": "phase-5",
@@ -58,8 +58,8 @@
       ],
       "progress": {
         "total_tasks": 19,
-        "completed_tasks": 14,
-        "percentage": 74
+        "completed_tasks": 15,
+        "percentage": 79
       },
       "spec_path": "./tracks/distributed_locks_20261208/spec.md",
       "plan_path": "./tracks/distributed_locks_20261208/plan.json",
