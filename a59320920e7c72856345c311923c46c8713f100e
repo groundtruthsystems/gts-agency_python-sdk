@@ -1,0 +1,1 @@
+phase-3-task-1 Added docs/locks.md (requirements incl. comand version and NTP, quick start, inputs with opaque non-PHI names and TTL headroom, error table, LockOutcomeUnknown handling and never logging the whole object, advisory is_held, retries/timing, logging, testing), a README delegate bullet and example, and a CLAUDE.md delegate entry.
