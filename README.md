@@ -64,7 +64,8 @@ Access each API domain through the facade:
 - `client.sessions()` — report progress on a dispatched control-plane session: `attach` to the inherited session then `update` its status/result/events/metrics; also `search` by task (`correlation_id`), owner, template or status (the agent inherits the session, never self-registers — no `register`)
 - `client.session_templates()` — list session templates to resolve a template name → id, `register` a session from a template by name (optionally with a task `correlation_id`; comand sets the owner), and `resolve_session` (find / create / attach an agent's session by correlation id — template agent's service account only)
 - `client.session_hitl()` — human-input requests: the agent creates/lists them; a client built with a human's own token `respond`s (first answer wins, service principals refused)
-- `client.annotations()` — publish a knowledge graph as annotator work: `push_graph()` does resolve-workflow → create-batch → bind-workflow → multipart upload → read-back in one call (one job per `class: "rule"` vertex), plus the individual legs, `bind_workflow`/`list_workflows` (a batch cannot hold jobs until a workflow is bound to it), batch reads, and the job specifications that seed each job's checklist. Reading the work back is read-only and four calls: `list_jobs` (paged summaries — the payloads live on the single read), `get_job`, `list_job_transitions` (approval evidence; its `note` is PHI-capable and must never be logged), `get_graph`, and `list_batch_members` (who held which role on a batch and when — role-per-row, and the display fields are PII). `push_dataset()` / `upload_dataset()` do the same for a `dataset` batch (one job per item). One membership write, `add_member`, lets a publisher share a RESTRICTED batch it created ([docs/annotations.md](docs/annotations.md))
+- `client.annotations()` — publish a knowledge graph as annotator work: `push_graph()` does resolve-workflow → create-batch → bind-workflow → multipart upload → read-back in one call (one job per `class: "rule"` vertex), plus the individual legs, `bind_workflow`/`list_workflows` (a batch cannot hold jobs until a workflow is bound to it), batch reads, and the job specifications that seed each job's checklist. Reading the work back is read-only and four calls: `list_jobs` (paged summaries — the payloads live on the single read), `get_job`, `list_job_transitions` (approval evidence; its `note` is PHI-capable and must never be logged), `get_graph`, and `list_batch_members` (who held which role on a batch and when — role-per-row, and the display fields are PII) ([docs/annotations.md](docs/annotations.md))
+- `client.structures.locks` — distributed named locks held by comand: `try_acquire(organisation_id, name, ttl)` returns at once with an owner token or a refusal, `renew(organisation_id, name, token, ttl)` extends the lease, `is_held(organisation_id, name)` (advisory) and `release(organisation_id, name, token)`; every lock has a TTL, no Redis configuration is needed, and errors are a typed `LockError` tree ([docs/locks.md](docs/locks.md))
 - `client.gateway(org_id=..., gateway_base_url=...)` — OpenAI-compatible LLM calls routed through the org's agentgateway (shared credentials + `x-org` routing header)
 
 ### Google ADK 2: `GtsSessionService` quick-start
@@ -198,6 +199,30 @@ with obs.agent_run("agent.myagent", correlation_id=cid) as span:
 
 See [docs/observability.md](docs/observability.md) for the full setup, the API,
 and migration from a per-agent bootstrap.
+
+### Distributed Lock Example
+
+```python
+from datetime import timedelta
+
+from agency_sdk import LockOutcomeUnknown
+
+locks = client.structures.locks
+org, name, ttl = 2, "invoice-batch-0042", timedelta(seconds=60)   # opaque, non-PHI name
+try:
+    result = locks.try_acquire(org, name, ttl)
+except LockOutcomeUnknown as err:
+    result = locks.try_acquire(org, name, ttl, request_id=err.request_id)
+if result.acquired:
+    try:
+        do_work()
+        locks.renew(org, name, result.token, ttl)   # extend the lease for more work
+        do_more_work()
+    finally:
+        locks.release(org, name, result.token)
+```
+
+See [docs/locks.md](docs/locks.md) for errors, retries, renew, TTL headroom and the NTP requirement.
 
 ### Agent Gateway Example
 

@@ -1,0 +1,8 @@
+{
+  "file": "structures_locks_contract.json",
+  "source_repository": "gts-agency",
+  "source_path": "crates/comand/tests/fixtures/structures_locks_contract.json",
+  "source_commit": "9de4ba374036164265aa4fdf8265069f17b4a72b",
+  "sha256": "96ad778fbfaf6acc2e3efdac4b1351b43d3c52eb4c8ff7ebb29122ff79e0c544",
+  "rule": "Unchanged copy of comand's frozen contract. Never edit it here: re-copy it from gts-agency under a named plan revision and update source_commit and sha256 together."
+}

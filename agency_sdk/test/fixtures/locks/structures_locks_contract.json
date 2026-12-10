@@ -1,0 +1,1929 @@
+{
+  "contract": "comand distributed locks HTTP API",
+  "version": 1,
+  "design_hash": "b246ad4c10aa1a7c22acd8138ad676be893ed3fcd7da34a6f9d8d852ff16b5af",
+  "frozen": "Changes need a named plan revision: the gts-agency python SDK consumer tests replay this file.",
+  "routes": {
+    "command": {
+      "method": "POST",
+      "path": "/api/structures/locks/_command",
+      "org": "body field organisation"
+    },
+    "is_held": {
+      "method": "GET",
+      "path": "/api/structures/locks/{name}",
+      "org": "query parameter o"
+    }
+  },
+  "placeholders": {
+    "{{org}}": "the caller's organisation id (a JSON number when it is the whole value)",
+    "{{request_id:L}}": "a fresh canonical lowercase UUIDv7 at the store's current time, generated once per label L and reused",
+    "{{request_id_upper:L}}": "request_id L in uppercase",
+    "{{request_id_at:N}}": "a UUIDv7 whose timestamp is N ms from the store's current time",
+    "{{capture_token:L}}": "response: 32 lowercase hex characters, remembered as token L",
+    "{{token:L}}": "request: token L; response: must equal token L",
+    "{{token}}": "response: 32 lowercase hex characters",
+    "{{timestamp}}": "response: RFC 3339 UTC with milliseconds, e.g. 2026-12-08T10:15:30.123Z",
+    "{{capture_timestamp:L}}": "response: a timestamp, remembered as L",
+    "{{timestamp:L}}": "response: must equal timestamp L",
+    "{{uuid}}": "response: any UUID",
+    "{{string}}": "response: any string (error messages are not part of the contract)",
+    "{{integer}}": "header: a positive integer number of seconds"
+  },
+  "given": {
+    "callers": {
+      "agent": "member of {{org}} holding the datastructures role (the default)",
+      "agent_b": "a second agent of {{org}} with the datastructures role",
+      "no_role": "member of {{org}} without the Structures permission",
+      "outsider": "agent of another organisation with the datastructures role",
+      "anonymous": "no resolved principal"
+    },
+    "sequence": {
+      "requests_per_second": "org rate limit (default 500)",
+      "limits": "live-lock caps (default 10,000 per scope, 1,000,000 global)",
+      "locks": "'disabled' switches the lock routes off (gate closed)"
+    },
+    "step": {
+      "caller": "who sends this step",
+      "time_passes_ms": "the store's clock moves on this far before the step",
+      "store": "'refuses': nothing reaches the store (503); 'reply_lost': the store applies the command but its reply is lost (504)"
+    }
+  },
+  "matching": "Bodies match exactly: same keys, same values, placeholders as described. Headers listed must be present; others are ignored.",
+  "sequences": [
+    {
+      "id": "lock_lifecycle",
+      "covers": [
+        "UC-01",
+        "UC-01a",
+        "UC-01b",
+        "UC-02",
+        "UC-03",
+        "UC-03a",
+        "UC-04",
+        "UC-04a",
+        "TS-25",
+        "TS-26",
+        "TS-29",
+        "TS-59"
+      ],
+      "steps": [
+        {
+          "id": "acquire_free",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 2000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "acquired": true,
+                "token": "{{capture_token:a}}",
+                "expires_at": "{{timestamp}}",
+                "replayed": false
+              }
+            }
+          }
+        },
+        {
+          "id": "acquire_held_by_another",
+          "given": {
+            "caller": "agent_b"
+          },
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r2}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "acquired": false
+              }
+            }
+          }
+        },
+        {
+          "id": "acquire_replay",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 2000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "acquired": true,
+                "token": "{{token:a}}",
+                "expires_at": "{{timestamp}}",
+                "replayed": true
+              }
+            }
+          }
+        },
+        {
+          "id": "is_held_true",
+          "request": {
+            "method": "GET",
+            "path": "/api/structures/locks/invoice-42?o={{org}}"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "held": true
+            }
+          }
+        },
+        {
+          "id": "renew_to_60s",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "renew",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "{{token:a}}",
+                "ttl_ms": 60000
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "renew",
+              "payload": {
+                "renewed": true,
+                "expires_at": "{{capture_timestamp:e60}}"
+              }
+            }
+          }
+        },
+        {
+          "id": "renew_shorter_keeps_expiry",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "renew",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "{{token:a}}",
+                "ttl_ms": 5000
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "renew",
+              "payload": {
+                "renewed": true,
+                "expires_at": "{{timestamp:e60}}"
+              }
+            }
+          }
+        },
+        {
+          "id": "renew_24h",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "renew",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "{{token:a}}",
+                "ttl_ms": 86400000
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "renew",
+              "payload": {
+                "renewed": true,
+                "expires_at": "{{timestamp}}"
+              }
+            }
+          }
+        },
+        {
+          "id": "renew_24h_again",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "renew",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "{{token:a}}",
+                "ttl_ms": 86400000
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "renew",
+              "payload": {
+                "renewed": true,
+                "expires_at": "{{timestamp}}"
+              }
+            }
+          }
+        },
+        {
+          "id": "renew_wrong_token",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "renew",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "00000000000000000000000000000000",
+                "ttl_ms": 60000
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "renew",
+              "payload": {
+                "renewed": false
+              }
+            }
+          }
+        },
+        {
+          "id": "release_wrong_token",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "release",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "00000000000000000000000000000000"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "release",
+              "payload": {
+                "released": false
+              }
+            }
+          }
+        },
+        {
+          "id": "release",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "release",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "{{token:a}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "release",
+              "payload": {
+                "released": true
+              }
+            }
+          }
+        },
+        {
+          "id": "is_held_false",
+          "request": {
+            "method": "GET",
+            "path": "/api/structures/locks/invoice-42?o={{org}}"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "held": false
+            }
+          }
+        },
+        {
+          "id": "replay_after_release",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 2000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 409,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "lease_ended"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "lease_ended_after_expiry",
+      "covers": [
+        "UC-01b",
+        "TS-05"
+      ],
+      "steps": [
+        {
+          "id": "acquire",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 500,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "acquired": true,
+                "token": "{{capture_token:a}}",
+                "expires_at": "{{timestamp}}",
+                "replayed": false
+              }
+            }
+          }
+        },
+        {
+          "id": "replay_after_expiry",
+          "given": {
+            "time_passes_ms": 1000
+          },
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 500,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 409,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "lease_ended"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "is_held_false",
+          "request": {
+            "method": "GET",
+            "path": "/api/structures/locks/invoice-42?o={{org}}"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "held": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "lease_ended_successor",
+      "covers": [
+        "UC-01b",
+        "TS-06"
+      ],
+      "steps": [
+        {
+          "id": "a_acquires",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 500,
+                "request_id": "{{request_id:ra}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "acquired": true,
+                "token": "{{capture_token:a}}",
+                "expires_at": "{{timestamp}}",
+                "replayed": false
+              }
+            }
+          }
+        },
+        {
+          "id": "b_acquires_after_expiry",
+          "given": {
+            "caller": "agent_b",
+            "time_passes_ms": 1000
+          },
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:rb}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "acquired": true,
+                "token": "{{capture_token:b}}",
+                "expires_at": "{{timestamp}}",
+                "replayed": false
+              }
+            }
+          }
+        },
+        {
+          "id": "a_replays",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 500,
+                "request_id": "{{request_id:ra}}"
+              }
+            }
+          },
+          "response": {
+            "status": 409,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "lease_ended"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "b_releases",
+          "given": {
+            "caller": "agent_b"
+          },
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "release",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "{{token:b}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "release",
+              "payload": {
+                "released": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "phase1_validation",
+      "covers": [
+        "UC-01c",
+        "TS-10",
+        "TS-12",
+        "TS-59"
+      ],
+      "steps": [
+        {
+          "id": "ttl_zero",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 0,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "ttl_ms"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "ttl_over_24h",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 86400001,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "ttl_ms"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "ttl_string",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": "5000",
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "ttl_ms"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "ttl_fraction",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 5000.5,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "ttl_ms"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "name_with_dot",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice.42",
+                "ttl_ms": 5000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "name"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "name_201_chars",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+                "ttl_ms": 5000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "name"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "name_missing",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "ttl_ms": 5000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "name"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "request_id_v4",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "0b9a3f4e-2c1d-4e8f-9a6b-5c4d3e2f1a0b"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "request_id"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "request_id_uppercase",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id_upper:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "request_id"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "unknown_action",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "lock",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "action"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "payload_not_object",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": [
+                "invoice-42"
+              ]
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "payload"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "organisation_missing",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "organisation"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "malformed_json",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "raw_body": "{\"action\": \"acquire\","
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "body"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "renew_ttl_zero",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "renew",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "00000000000000000000000000000000",
+                "ttl_ms": 0
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "ttl_ms"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "renew_token_65_chars",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "renew",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "ttl_ms": 5000
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "token"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "renew_uppercase_token_is_a_miss",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "renew",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                "ttl_ms": 5000
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "renew",
+              "payload": {
+                "renewed": false
+              }
+            }
+          }
+        },
+        {
+          "id": "release_empty_token",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "release",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": ""
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "token"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "is_held_bad_name",
+          "request": {
+            "method": "GET",
+            "path": "/api/structures/locks/invoice.42?o={{org}}"
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "name"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "phase2_request_id",
+      "covers": [
+        "UC-01c",
+        "TS-08",
+        "TS-09"
+      ],
+      "steps": [
+        {
+          "id": "acquire_x",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "name-x",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "acquired": true,
+                "token": "{{capture_token:a}}",
+                "expires_at": "{{timestamp}}",
+                "replayed": false
+              }
+            }
+          }
+        },
+        {
+          "id": "same_request_id_other_name",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "name-y",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "request_id"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "request_id_too_old",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "name-z",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id_at:-120000}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "request_id"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "request_id_too_new",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "name-z",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id_at:40000}}"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "validation_error",
+                  "field": "request_id"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "name_y_untouched",
+          "request": {
+            "method": "GET",
+            "path": "/api/structures/locks/name-y?o={{org}}"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "held": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "access_denied",
+      "covers": [
+        "UC-01e",
+        "TS-19",
+        "TS-20",
+        "TS-21",
+        "TS-22",
+        "TS-59"
+      ],
+      "steps": [
+        {
+          "id": "anonymous_post",
+          "given": {
+            "caller": "anonymous"
+          },
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 401,
+            "body": {
+              "error": {
+                "type": "NO_AUTH",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}"
+              }
+            }
+          }
+        },
+        {
+          "id": "anonymous_get",
+          "given": {
+            "caller": "anonymous"
+          },
+          "request": {
+            "method": "GET",
+            "path": "/api/structures/locks/invoice-42?o={{org}}"
+          },
+          "response": {
+            "status": 401,
+            "body": {
+              "error": {
+                "type": "NO_AUTH",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}"
+              }
+            }
+          }
+        },
+        {
+          "id": "non_member_post",
+          "given": {
+            "caller": "outsider"
+          },
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "type": "NOT_FOUND",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}"
+              }
+            }
+          }
+        },
+        {
+          "id": "non_member_get",
+          "given": {
+            "caller": "outsider"
+          },
+          "request": {
+            "method": "GET",
+            "path": "/api/structures/locks/invoice-42?o={{org}}"
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "type": "NOT_FOUND",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}"
+              }
+            }
+          }
+        },
+        {
+          "id": "member_without_role_post",
+          "given": {
+            "caller": "no_role"
+          },
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 403,
+            "body": {
+              "error": {
+                "type": "NO_AUTH",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "forbidden"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "member_without_role_get",
+          "given": {
+            "caller": "no_role"
+          },
+          "request": {
+            "method": "GET",
+            "path": "/api/structures/locks/invoice-42?o={{org}}"
+          },
+          "response": {
+            "status": 403,
+            "body": {
+              "error": {
+                "type": "NO_AUTH",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "forbidden"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "rate_limited",
+      "covers": [
+        "UC-01d",
+        "TS-13",
+        "TS-14"
+      ],
+      "given": {
+        "requests_per_second": 1
+      },
+      "steps": [
+        {
+          "id": "first_call",
+          "request": {
+            "method": "GET",
+            "path": "/api/structures/locks/invoice-42?o={{org}}"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "held": false
+            }
+          }
+        },
+        {
+          "id": "over_budget",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 429,
+            "body": {
+              "error": {
+                "type": "TOO_MANY_REQUESTS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}"
+              }
+            },
+            "headers": {
+              "retry-after": "{{integer}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "limit_exceeded_scope",
+      "covers": [
+        "UC-01d",
+        "TS-17"
+      ],
+      "given": {
+        "limits": {
+          "per_scope_live": 1,
+          "global_live": 1000000
+        }
+      },
+      "steps": [
+        {
+          "id": "first_lock",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "lock-1",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "acquired": true,
+                "token": "{{token}}",
+                "expires_at": "{{timestamp}}",
+                "replayed": false
+              }
+            }
+          }
+        },
+        {
+          "id": "second_lock",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "lock-2",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r2}}"
+              }
+            }
+          },
+          "response": {
+            "status": 409,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "limit_exceeded",
+                  "field": "scope"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "limit_exceeded_global",
+      "covers": [
+        "UC-01d",
+        "TS-18"
+      ],
+      "given": {
+        "limits": {
+          "per_scope_live": 10000,
+          "global_live": 1
+        }
+      },
+      "steps": [
+        {
+          "id": "first_lock",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "lock-1",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "acquired": true,
+                "token": "{{token}}",
+                "expires_at": "{{timestamp}}",
+                "replayed": false
+              }
+            }
+          }
+        },
+        {
+          "id": "second_lock",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "lock-2",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r2}}"
+              }
+            }
+          },
+          "response": {
+            "status": 409,
+            "body": {
+              "error": {
+                "type": "INVALID_PARAMS",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "limit_exceeded",
+                  "field": "global"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gate_closed",
+      "covers": [
+        "UC-06a",
+        "TS-36",
+        "TS-68"
+      ],
+      "given": {
+        "locks": "disabled"
+      },
+      "steps": [
+        {
+          "id": "acquire",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 503,
+            "body": {
+              "error": {
+                "type": "SERVICE_ERROR",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "backend_unavailable"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "is_held",
+          "request": {
+            "method": "GET",
+            "path": "/api/structures/locks/invoice-42?o={{org}}"
+          },
+          "response": {
+            "status": 503,
+            "body": {
+              "error": {
+                "type": "SERVICE_ERROR",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "backend_unavailable"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "backend_unavailable_beats_phase2",
+      "covers": [
+        "UC-01c",
+        "UC-06a",
+        "TS-79"
+      ],
+      "steps": [
+        {
+          "id": "stale_request_id_while_store_refuses",
+          "given": {
+            "store": "refuses"
+          },
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id_at:-120000}}"
+              }
+            }
+          },
+          "response": {
+            "status": 503,
+            "body": {
+              "error": {
+                "type": "SERVICE_ERROR",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "backend_unavailable"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "acquire_reply_lost_then_recovered",
+      "covers": [
+        "UC-01b",
+        "TS-80"
+      ],
+      "steps": [
+        {
+          "id": "reply_lost",
+          "given": {
+            "store": "reply_lost"
+          },
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 504,
+            "body": {
+              "error": {
+                "type": "SERVICE_ERROR",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "outcome_unknown"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "retry_while_store_refuses",
+          "given": {
+            "store": "refuses"
+          },
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 503,
+            "body": {
+              "error": {
+                "type": "SERVICE_ERROR",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "backend_unavailable"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "retry_recovers_by_replay",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "acquired": true,
+                "token": "{{token}}",
+                "expires_at": "{{timestamp}}",
+                "replayed": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "renew_reply_lost",
+      "covers": [
+        "UC-03",
+        "TS-81"
+      ],
+      "steps": [
+        {
+          "id": "acquire",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "acquire",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "ttl_ms": 60000,
+                "request_id": "{{request_id:r1}}"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "acquire",
+              "payload": {
+                "acquired": true,
+                "token": "{{capture_token:a}}",
+                "expires_at": "{{timestamp}}",
+                "replayed": false
+              }
+            }
+          }
+        },
+        {
+          "id": "renew_reply_lost",
+          "given": {
+            "store": "reply_lost"
+          },
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "renew",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "{{token:a}}",
+                "ttl_ms": 120000
+              }
+            }
+          },
+          "response": {
+            "status": 504,
+            "body": {
+              "error": {
+                "type": "SERVICE_ERROR",
+                "req_uuid": "{{uuid}}",
+                "message": "{{string}}",
+                "details": {
+                  "code": "outcome_unknown"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "renew_retry_with_same_token",
+          "request": {
+            "method": "POST",
+            "path": "/api/structures/locks/_command",
+            "body": {
+              "action": "renew",
+              "organisation": "{{org}}",
+              "payload": {
+                "name": "invoice-42",
+                "token": "{{token:a}}",
+                "ttl_ms": 120000
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "action": "renew",
+              "payload": {
+                "renewed": true,
+                "expires_at": "{{timestamp}}"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
