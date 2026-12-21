@@ -212,24 +212,25 @@
     {
       "id": "phase-4",
       "name": "Final verification and release prep",
-      "status": "backlog",
+      "status": "doing",
       "blocked_reason": null,
       "tasks": [
         {
           "id": "phase-4-task-1",
           "name": "Changelog and version bump",
           "description": "Add the CHANGE_LOG.md entry for the filters and move pyproject.toml to 0.1.0.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "CHANGE_LOG.md",
             "pyproject.toml"
-          ]
+          ],
+          "commit_sha": "9206a95"
         },
         {
           "id": "phase-4-task-2",
           "name": "Re-run the full test plan",
           "description": "Re-run TS-01..TS-12 with mypy strict, black, bandit and coverage against the finished feature and close any traceability gap.",
-          "status": "backlog",
+          "status": "doing",
           "files": [
             "agency_sdk/test/test_files_client.py",
             "agency_sdk/delegates/files_client.py"
