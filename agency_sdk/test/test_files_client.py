@@ -4,12 +4,27 @@ Every test asserts the exact wire contract (URL, query params, headers, body)
 verified against gts-agency-control/src/handler/files.rs.
 """
 
+import asyncio
+import contextlib
+import importlib
+import inspect
+import io
+import json
+import logging
+import re
+import threading
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
+import urllib3
 
+import agency_sdk.delegates.base_client as base_client_module
+import agency_sdk.delegates.files_client as files_client_module
 from agency_sdk.delegates.files_client import AgencyFilesClient, FilesUploadError
+from agency_sdk.delegates.files_dto import FilesPagedResult
+from agency_sdk.test.conftest import StubResponse
 from agency_sdk.test.test_files_dto import FILE_ENTRY_JSON, FOLDER_ENTRY_JSON
 
 PAGED_JSON = {
@@ -786,6 +801,50 @@ class TestSignedUrl:
             client.signed_url(file_id="missing", organisation_id=2)
 
 
+def _snapshot(o: str, path: str, p: str, s: str, query: str) -> dict:
+    return {
+        "method": "GET",
+        "url": "http://cp.test/api/files",
+        "kwargs": {
+            "headers": {"Authorization": "Bearer test-token", "Content-Type": "application/json"},
+            "json": None,
+            "params": {"o": o, "path": path, "p": p, "s": s},
+            "timeout": 30,
+        },
+        "prepared_url": f"http://cp.test/api/files?{query}",
+    }
+
+
+# Recorded from the client BEFORE prefix/name were added; must stay byte-identical afterwards.
+_DEFAULTS_SNAPSHOT = _snapshot("2", "", "0", "50", "o=2&path=&p=0&s=50")
+_PATH_SNAPSHOT = _snapshot("2", "a/", "0", "50", "o=2&path=a%2F&p=0&s=50")
+_PAGED_SNAPSHOT = _snapshot("2", "a/", "1", "10", "o=2&path=a%2F&p=1&s=10")
+
+_UNFILTERED_FORMS = [
+    pytest.param((2,), {}, _DEFAULTS_SNAPSHOT, id="positional-defaults"),
+    pytest.param((), {"organisation_id": 2}, _DEFAULTS_SNAPSHOT, id="keyword-defaults"),
+    pytest.param((2, "a/"), {}, _PATH_SNAPSHOT, id="positional-path"),
+    pytest.param((), {"organisation_id": 2, "path": "a/"}, _PATH_SNAPSHOT, id="keyword-path"),
+    pytest.param((2, "a/", 1, 10), {}, _PAGED_SNAPSHOT, id="positional-paged"),
+    pytest.param((), {"organisation_id": 2, "path": "a/", "page": 1, "size": 10}, _PAGED_SNAPSHOT, id="keyword-paged"),
+]
+
+
+class TestListCompatibilitySnapshot:
+    """TS-01: an unfiltered list() sends exactly the request it sent before the filters existed."""
+
+    @pytest.mark.parametrize("args, kwargs, expected", _UNFILTERED_FORMS)
+    def test_unfiltered_request_matches_recorded_snapshot(self, client, stub_requests, args, kwargs, expected):
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(*args, **kwargs)
+
+        (call,) = stub_requests.calls
+        prepared_url = requests.Request("GET", call.url, params=call.kwargs["params"]).prepare().url
+        actual = {"method": call.method, "url": call.url, "kwargs": call.kwargs, "prepared_url": prepared_url}
+        assert actual == expected
+
+
 class TestList:
     def test_list_hits_files_endpoint_with_defaults(self, client, stub_requests):
         stub_requests.queue(json_data=PAGED_JSON)
@@ -808,3 +867,425 @@ class TestList:
 
         params = stub_requests.calls[0].kwargs["params"]
         assert params == {"o": "9", "path": "guidelines/2026", "p": "3", "s": "5"}
+
+
+_OMITTED = object()
+_FILTER_STATES = [pytest.param(_OMITTED, id="omitted"), pytest.param("", id="empty"), pytest.param("set*", id="set")]
+_BASE_PARAMS = {"o": "2", "path": "", "p": "0", "s": "50"}
+# An alphanumeric marker survives requests' percent-encoding unchanged, so a scan for it cannot pass vacuously.
+_MARKER = "ZZMARK7Q"
+
+
+def _query(call) -> dict[str, list[str]]:
+    prepared = requests.Request("GET", call.url, params=call.kwargs["params"]).prepare().url
+    return parse_qs(urlsplit(prepared).query, keep_blank_values=True)
+
+
+def _filter_kwargs(prefix=_OMITTED, name=_OMITTED) -> dict:
+    return {k: v for k, v in (("prefix", prefix), ("name", name)) if v is not _OMITTED}
+
+
+class TestListFilters:
+    """prefix/name are passed through to GET /api/files unchanged (contract C1, comand owns matching)."""
+
+    def test_signature_keeps_existing_params_and_appends_filters(self):
+        """TS-02."""
+        params = list(inspect.signature(AgencyFilesClient.list).parameters.values())
+
+        assert [(p.name, p.default) for p in params] == [
+            ("self", inspect.Parameter.empty),
+            ("organisation_id", inspect.Parameter.empty),
+            ("path", ""),
+            ("page", 0),
+            ("size", 50),
+            ("prefix", None),
+            ("name", None),
+        ]
+
+    @pytest.mark.parametrize("prefix", _FILTER_STATES)
+    @pytest.mark.parametrize("name", _FILTER_STATES)
+    def test_each_filter_is_sent_only_when_not_none(self, client, stub_requests, prefix, name):
+        """TS-03: omitted -> key absent, "" -> key present and empty, value -> key present and exact."""
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(2, **_filter_kwargs(prefix, name))
+
+        call = stub_requests.calls[0]
+        expected = {**_BASE_PARAMS, **_filter_kwargs(prefix, name)}
+        assert call.kwargs["params"] == expected
+        assert _query(call) == {k: [v] for k, v in expected.items()}
+
+    def test_explicit_none_is_the_same_as_omitted(self, client, stub_requests):
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(2, prefix=None, name=None)
+
+        assert stub_requests.calls[0].kwargs["params"] == _BASE_PARAMS
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            pytest.param({"prefix": "a/b/"}, id="prefix"),
+            pytest.param({"name": "*.json"}, id="name-suffix-wildcard"),
+            pytest.param({"name": "hello*.json"}, id="name-infix-wildcard"),
+            pytest.param({"name": "hello.json"}, id="name-exact"),
+            pytest.param({"prefix": "a/b/", "name": "*.json"}, id="both"),
+        ],
+    )
+    def test_acceptance_examples_are_sent_verbatim(self, client, stub_requests, kwargs):
+        """TS-04: the note's examples; matching itself is comand's (C1) and proven server-side."""
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(2, **kwargs)
+
+        assert stub_requests.calls[0].kwargs["params"] == {**_BASE_PARAMS, **kwargs}
+
+    @pytest.mark.parametrize(
+        "value",
+        ["*", "?", "[", ".", "+", "!", "%", "_", "/", "..", "%41", "/leading", "has space", " both ", "MiXeD.Case"],
+    )
+    def test_special_characters_round_trip_literally(self, client, stub_requests, value):
+        """TS-05: no trimming, case folding, escaping or double decoding."""
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(2, prefix=value, name=value)
+
+        call = stub_requests.calls[0]
+        assert call.kwargs["params"]["prefix"] is value
+        assert call.kwargs["params"]["name"] is value
+        query = _query(call)
+        assert query["prefix"] == [value]
+        assert query["name"] == [value]
+
+    def test_paging_keeps_filters_and_returns_each_page_unmodified(self, client, stub_requests):
+        """TS-06."""
+        pages = [
+            {"page": {"page": n, "size": 1, "total": 3}, "items": [item]}
+            for n, item in enumerate([FILE_ENTRY_JSON, FOLDER_ENTRY_JSON, FILE_ENTRY_JSON])
+        ]
+        for body in pages:
+            stub_requests.queue(json_data=body)
+
+        results = [client.list(2, "docs/", page=n, size=1, prefix="r", name="*.pdf") for n in range(3)]
+
+        for n, (call, result) in enumerate(zip(stub_requests.calls, results)):
+            assert call.kwargs["params"] == {
+                "o": "2",
+                "path": "docs/",
+                "p": str(n),
+                "s": "1",
+                "prefix": "r",
+                "name": "*.pdf",
+            }
+            assert result == FilesPagedResult(**pages[n])
+
+    def test_no_match_returns_empty_page(self, client, stub_requests):
+        """TS-07."""
+        stub_requests.queue(json_data={"page": {"page": 0, "size": 50, "total": 0}, "items": []})
+
+        result = client.list(2, prefix="nothing/", name="*.none")
+
+        assert result.items == []
+        assert result.page.total == 0
+
+    @pytest.mark.parametrize("status", [400, 403])
+    def test_rejection_raises_http_error_without_filter_values(self, client, stub_requests, caplog, status):
+        """TS-08: the existing error path; SDK-created text and records never carry a filter value."""
+        stub_requests.queue(json_data={"message": "rejected"}, status_code=status)
+        caplog.set_level(logging.DEBUG)
+
+        with pytest.raises(requests.HTTPError) as excinfo:
+            client.list(2, prefix=f"{_MARKER}/", name=f"{_MARKER}*")
+
+        assert excinfo.value.response.status_code == status
+        assert _MARKER not in str(excinfo.value)
+        assert _MARKER not in repr(excinfo.value.args)
+        sdk_records = [r for r in caplog.records if r.name.startswith("agency_sdk")]
+        assert all(_MARKER not in r.getMessage() for r in sdk_records)
+
+    def test_empty_strings_are_sent_as_present_empty_keys(self, client, stub_requests):
+        """TS-10: "" is a filter, not an omission (no truthiness test)."""
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(2, prefix="", name="")
+
+        call = stub_requests.calls[0]
+        assert call.kwargs["params"]["prefix"] == ""
+        assert call.kwargs["params"]["name"] == ""
+        assert _query(call)["prefix"] == [""]
+        assert _query(call)["name"] == [""]
+
+
+# --- Query redaction in urllib3's logs (TS-09, TS-11, TS-12) -------------------------------------------------------
+
+_URLLIB3_LOGGERS = ("urllib3.connectionpool", "urllib3.util.retry", "urllib3.poolmanager")
+
+
+class _FakeSocket:
+    """Enough of a socket for http.client: swallows the request, replays one canned response."""
+
+    def __init__(self, response: bytes):
+        self._response = response
+
+    def sendall(self, data: bytes) -> None:
+        pass
+
+    def makefile(self, mode: str, *args, **kwargs) -> io.BytesIO:
+        return io.BytesIO(self._response)
+
+    def settimeout(self, timeout) -> None:
+        pass
+
+    def setsockopt(self, *args) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
+def _http_response(status: int, body: dict) -> bytes:
+    payload = json.dumps(body).encode()
+    head = f"HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {len(payload)}\r\n\r\n"
+    return head.encode() + payload
+
+
+class _RootCapture(logging.Handler):
+    """Formats every record that reaches the root logger, as a caller's handler would."""
+
+    def __init__(self):
+        super().__init__(level=logging.DEBUG)
+        self.setFormatter(logging.Formatter("%(name)s %(levelname)s %(message)s"))
+        self.lines: list[str] = []
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.records.append(record)
+        self.lines.append(self.format(record))
+
+
+@pytest.fixture
+def root_capture():
+    handler = _RootCapture()
+    root = logging.getLogger()
+    old_level = root.level
+    root.addHandler(handler)
+    root.setLevel(logging.DEBUG)
+    yield handler
+    root.removeHandler(handler)
+    root.setLevel(old_level)
+
+
+@pytest.fixture
+def real_transport(monkeypatch):
+    """Real requests + urllib3 over a fake socket: urllib3 logs exactly what it would on the wire."""
+    for var in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("NO_PROXY", "*")
+    monkeypatch.setattr(base_client_module.time, "sleep", lambda _: None)
+    state: dict = {"response": _http_response(200, PAGED_JSON), "error": None}
+
+    def new_conn(conn):
+        if state["error"] is not None:
+            raise state["error"](conn, "connection refused")
+        return _FakeSocket(state["response"])
+
+    monkeypatch.setattr(urllib3.connection.HTTPConnection, "_new_conn", new_conn)
+    return state
+
+
+def _assert_no_marker(capture: _RootCapture) -> None:
+    for line, record in zip(capture.lines, capture.records):
+        assert _MARKER not in line
+        assert _MARKER not in record.getMessage()
+        assert _MARKER not in str(record.msg)
+        assert _MARKER not in repr(record.args)
+
+
+def _urllib3_records(capture: _RootCapture) -> list[logging.LogRecord]:
+    return [r for r in capture.records if r.name in _URLLIB3_LOGGERS]
+
+
+class TestListQueryRedaction:
+    """TS-09: with real requests/urllib3 at DEBUG, no filter value reaches any log output."""
+
+    def test_filtered_success_logs_request_line_with_query_redacted(self, client, real_transport, root_capture):
+        client.list(2, prefix=f"{_MARKER}/", name=f"{_MARKER}*")
+
+        _assert_no_marker(root_capture)
+        request_lines = [r for r in _urllib3_records(root_capture) if "/api/files" in r.getMessage()]
+        assert request_lines, "urllib3 request line not captured; the scan would pass vacuously"
+        assert all("?<redacted>" in r.getMessage() and r.args == () for r in request_lines)
+
+    def test_filtered_rejection_logs_no_filter_value(self, client, real_transport, root_capture):
+        real_transport["response"] = _http_response(400, {"message": "bad filter"})
+
+        with pytest.raises(requests.HTTPError):
+            client.list(2, prefix=f"{_MARKER}/", name=f"{_MARKER}*")
+
+        assert _urllib3_records(root_capture)
+        _assert_no_marker(root_capture)
+
+    def test_filtered_connection_error_logs_no_filter_value(self, client, real_transport, root_capture):
+        real_transport["error"] = urllib3.exceptions.NewConnectionError
+
+        with pytest.raises(requests.ConnectionError):
+            client.list(2, prefix=f"{_MARKER}/", name=f"{_MARKER}*")
+
+        # With requests' default max_retries=0, urllib3 raises before its retry log line; the URL then lives only in
+        # the exception text (the documented residual), so assert on the records that were emitted.
+        assert _urllib3_records(root_capture)
+        _assert_no_marker(root_capture)
+
+    def test_unfiltered_call_logs_are_untouched(self, client, real_transport, root_capture):
+        client.list(2, path=_MARKER)
+
+        request_lines = [r for r in _urllib3_records(root_capture) if "/api/files" in r.getMessage()]
+        assert request_lines
+        assert all(f"path={_MARKER}" in r.getMessage() for r in request_lines)
+
+
+class TestListSourceGuard:
+    """TS-11: list() and the shared transport never log or print, so no future edit adds a URL or filter to logs."""
+
+    _LOG_CALL = re.compile(r"\.(debug|info|warning|error|exception|critical|log)\(|\bprint\(")
+
+    def test_list_has_no_log_or_print_call(self):
+        assert not self._LOG_CALL.search(inspect.getsource(AgencyFilesClient.list))
+
+    def test_base_client_has_no_log_or_print_call(self):
+        assert not self._LOG_CALL.search(inspect.getsource(base_client_module))
+
+
+def _urllib3_record(
+    msg="%s", args=("http://cp.test/api/files?o=2&prefix=ZZMARK7Q",), name="urllib3.connectionpool"
+) -> logging.LogRecord:
+    return logging.getLogger(name).makeRecord(name, logging.DEBUG, __file__, 1, msg, args, None)
+
+
+def _handle(record: logging.LogRecord) -> logging.LogRecord:
+    logging.getLogger(record.name).handle(record)
+    return record
+
+
+class TestQueryRedactionScope:
+    """TS-12 and the operator's conditions: inert outside filtered calls, no leaks, installed once, fail-closed."""
+
+    def test_records_outside_filtered_calls_are_untouched_by_identity(self, root_capture):
+        record = _urllib3_record()
+        msg, args = record.msg, record.args
+
+        _handle(record)
+
+        assert root_capture.records[-1] is record
+        assert record.msg is msg
+        assert record.args is args
+
+    @pytest.mark.parametrize("logger_name", _URLLIB3_LOGGERS)
+    def test_active_redaction_freezes_message_and_clears_args(self, root_capture, logger_name):
+        with files_client_module._query_redaction(True):
+            record = _handle(_urllib3_record(name=logger_name))
+
+        assert root_capture.records[-1] is record
+        assert record.msg == "http://cp.test/api/files?<redacted>"
+        assert record.args == ()
+        assert record.getMessage() == "http://cp.test/api/files?<redacted>"
+
+    def test_inactive_context_manager_does_not_redact(self, root_capture):
+        with files_client_module._query_redaction(False):
+            record = _handle(_urllib3_record())
+
+        assert _MARKER in record.getMessage()
+
+    def test_unformattable_record_fails_closed(self, root_capture):
+        with files_client_module._query_redaction(True):
+            record = _handle(_urllib3_record(msg="%d", args=("not-a-number",)))
+
+        assert record.getMessage() == "<redacted>"
+
+    @pytest.mark.parametrize("status", [200, 400])
+    def test_depth_returns_to_zero_after_success_and_error(self, client, stub_requests, root_capture, status):
+        stub_requests.queue(json_data=PAGED_JSON, status_code=status)
+
+        with contextlib.suppress(requests.HTTPError):
+            client.list(2, prefix="p")
+
+        assert files_client_module._QUERY_REDACTION_DEPTH.get() == 0
+        record = _handle(_urllib3_record())
+        assert _MARKER in record.getMessage()
+
+    def test_depth_returns_to_zero_after_transport_exception(self, client, stub_requests):
+        stub_requests.queue_exception(requests.ReadTimeout("slow"))
+
+        with pytest.raises(requests.ReadTimeout):
+            client.list(2, name="n")
+
+        assert files_client_module._QUERY_REDACTION_DEPTH.get() == 0
+
+    def test_concurrent_threads_do_not_change_each_others_redaction(self, client, monkeypatch, root_capture):
+        a_inside, b_done, c_done, a_may_finish = (threading.Event() for _ in range(4))
+        results: dict[str, logging.LogRecord] = {}
+
+        def fake_request(method, url, params=None, **kwargs):
+            who = params.get("path")
+            if who == "a":
+                a_inside.set()
+                b_done.wait(5)
+                c_done.wait(5)
+            results[who] = _handle(_urllib3_record())
+            return StubResponse(json_data=PAGED_JSON)
+
+        monkeypatch.setattr(requests, "request", fake_request)
+        thread_a = threading.Thread(target=lambda: client.list(2, "a", prefix="p"))
+        thread_a.start()
+        assert a_inside.wait(5)
+        client_b = threading.Thread(target=lambda: client.list(2, "b", name="n"))
+        client_b.start()
+        client_b.join(5)
+        b_done.set()
+        thread_c = threading.Thread(target=lambda: client.list(2, "c"))
+        thread_c.start()
+        thread_c.join(5)
+        c_done.set()
+        thread_a.join(5)
+
+        assert results["a"].getMessage().endswith("?<redacted>")
+        assert results["b"].getMessage().endswith("?<redacted>")
+        assert _MARKER in results["c"].getMessage()
+
+    def test_concurrent_asyncio_tasks_do_not_change_each_others_redaction(self, root_capture):
+        async def scenario():
+            inside = asyncio.Event()
+            release = asyncio.Event()
+
+            async def filtered():
+                with files_client_module._query_redaction(True):
+                    inside.set()
+                    await release.wait()
+                    return _handle(_urllib3_record())
+
+            async def unfiltered():
+                await inside.wait()
+                record = _handle(_urllib3_record())
+                release.set()
+                return record
+
+            return await asyncio.gather(filtered(), unfiltered())
+
+        filtered_record, unfiltered_record = asyncio.run(scenario())
+
+        assert filtered_record.getMessage().endswith("?<redacted>")
+        assert _MARKER in unfiltered_record.getMessage()
+
+    def test_filter_is_installed_once(self, fake_credentials):
+        importlib.import_module("agency_sdk.delegates.files_client")
+        importlib.import_module("agency_sdk")
+        AgencyFilesClient(token_supplier=fake_credentials, base_url="http://cp.test/")
+        AgencyFilesClient(token_supplier=fake_credentials, base_url="http://cp.test/")
+        files_client_module._install_query_redaction()
+        files_client_module._install_query_redaction()
+
+        for name in _URLLIB3_LOGGERS:
+            installed = [
+                f for f in logging.getLogger(name).filters if isinstance(f, files_client_module._QueryRedactionFilter)
+            ]
+            assert len(installed) == 1, name

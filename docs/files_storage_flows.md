@@ -170,6 +170,29 @@ sequenceDiagram
     SDK-->>APP: FileEntry (metadata from step one)
 ```
 
+## Listing with filters
+
+`list(organisation_id, path="", page=0, size=50, prefix=None, name=None)` is one
+`GET /api/files?o=&path=&p=&s=` call. `prefix` and `name` are appended to the query only when
+they are not `None`, so an empty string is sent and means something:
+
+| Argument | Omitted (`None`) | `""` | Value |
+|---|---|---|---|
+| `prefix` | no filter | every descendant | entries whose full path starts with it (literal, case-sensitive) |
+| `name` | no filter | only an empty name | whole-name match on files and folders; `*` = any run, all else literal |
+
+The server does the matching, authorisation and paging (pages are of the filtered set); the
+SDK neither validates nor rewrites the values, and a 400 (`invalid parameter: name|prefix`) or
+403 is the usual `requests.HTTPError`. Because values travel in the query string:
+
+- **Redacted:** while a filtered `list()` runs, a filter on the `urllib3.connectionpool`,
+  `urllib3.util.retry` and `urllib3.poolmanager` loggers rewrites `?<query>` to `?<redacted>`.
+  It is installed once, is a no-op outside filtered calls (tracked per thread/asyncio task by a
+  `ContextVar`), never drops a record and never changes levels, handlers or propagation.
+- **Not redacted (caller's responsibility):** the text and `request.url`/`response.url` of
+  `requests.HTTPError` and transport errors; URLs the caller logs; other libraries' loggers;
+  `http.client` debug output; and request instrumentation the caller installs.
+
 ## Constraint Quick Reference
 
 | Constraint | Value | Enforced by |

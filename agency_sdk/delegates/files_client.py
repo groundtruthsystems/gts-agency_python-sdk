@@ -10,11 +10,13 @@ they never appear in exception messages, log lines or ``repr``.
 """
 
 import contextlib
+import contextvars
 import logging
 import mimetypes
 import re
+import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -51,6 +53,65 @@ _Steps = list[_Step]
 _Entries = list[FileEntry]
 _PartNumbers = list[int]
 _Multipart = list[tuple[str, tuple[str, BinaryIO, str | None]]]
+
+#: urllib3 loggers whose records can carry a request URL with its query string.
+_REDACTED_LOGGERS = ("urllib3.connectionpool", "urllib3.util.retry", "urllib3.poolmanager")
+#: A query runs to the next whitespace or double quote (urllib3's request line quotes ``"GET /path?q HTTP/1.1"``).
+_QUERY_RE = re.compile(r'\?[^\s"]*')
+_REDACTED = "<redacted>"
+#: How many filtered ``list()`` calls are in flight in the current context (thread or asyncio task).
+_QUERY_REDACTION_DEPTH: contextvars.ContextVar[int] = contextvars.ContextVar(
+    "agency_sdk_files_query_redaction_depth", default=0
+)
+_INSTALL_LOCK = threading.Lock()
+
+
+class _QueryRedactionFilter(logging.Filter):
+    """Strips query strings from urllib3 records emitted during a filtered ``list()`` call.
+
+    Inert outside such a call: the record passes through untouched. It never drops a record
+    and never touches levels, handlers or propagation, so the caller's logging setup is unchanged.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if _QUERY_REDACTION_DEPTH.get() > 0:
+            record.msg = _redact_query(record)
+            # Formatting is frozen here so a later handler cannot re-render the query from args.
+            record.args = ()
+        return True
+
+
+def _redact_query(record: logging.LogRecord) -> str:
+    try:
+        return _QUERY_RE.sub(f"?{_REDACTED}", record.getMessage())
+    except Exception:
+        # Fail closed: a record we cannot format may still hold the query in its args.
+        return _REDACTED
+
+
+def _install_query_redaction() -> None:
+    """Attach the filter to each urllib3 logger exactly once; it is never removed (calls may be in flight)."""
+    with _INSTALL_LOCK:
+        for name in _REDACTED_LOGGERS:
+            target = logging.getLogger(name)
+            if not any(isinstance(f, _QueryRedactionFilter) for f in target.filters):
+                target.addFilter(_QueryRedactionFilter())
+
+
+@contextlib.contextmanager
+def _query_redaction(active: bool) -> Iterator[None]:
+    """Mark the current context as inside a filtered call for the duration of the block."""
+    if not active:
+        yield
+        return
+    token = _QUERY_REDACTION_DEPTH.set(_QUERY_REDACTION_DEPTH.get() + 1)
+    try:
+        yield
+    finally:
+        _QUERY_REDACTION_DEPTH.reset(token)
+
+
+_install_query_redaction()
 
 
 def _error_obj(response: requests.Response | None) -> dict[str, Any]:
@@ -136,17 +197,53 @@ class AgencyFilesClient(BaseDelegateClient):
         self.max_retries = max_retries
         self.retry_base_delay = retry_base_delay
 
-    def list(self, organisation_id: int, path: str = "", page: int = 0, size: int = 50) -> FilesPagedResult:
+    def list(
+        self,
+        organisation_id: int,
+        path: str = "",
+        page: int = 0,
+        size: int = 50,
+        prefix: str | None = None,
+        name: str | None = None,
+    ) -> FilesPagedResult:
         """List files and folders at a logical path (folders first, paginated).
+
+        Filtering, authorisation and paging are done by the server; the SDK sends ``prefix`` and
+        ``name`` exactly as given (no trimming, case folding, escaping or glob conversion) and
+        validates nothing. ``None`` leaves a filter out; ``""`` is a real filter and is sent.
+        Paging applies to the filtered result set.
 
         Args:
             organisation_id: The organisation ID.
             path: Directory path to list (default: root, "").
             page: Zero-indexed page number.
             size: Page size (server default 50).
+            prefix: Only entries whose full path starts with this value (literal, case-sensitive),
+                e.g. ``"a/b/"``. ``prefix=""`` matches every descendant.
+            name: Whole-name match on each file and folder name; ``*`` matches any run of
+                characters, including none, and every other character is literal, e.g.
+                ``"*.json"`` or ``"hello*.json"``. Without ``*`` it matches that exact name;
+                ``name=""`` matches only an empty name.
+
+        Returns:
+            The page of matching entries; no match gives an empty ``items`` list, not an error.
+
+        Raises:
+            requests.HTTPError: Unchanged from the server, e.g. 400 ``invalid parameter: name`` for
+                a value it rejects, or 403. Its text and ``request.url`` include the query string, so
+                filter values can appear there: log the exception type and status, not ``str(exc)``.
+                While a filtered call runs, urllib3's own log lines have their query replaced with
+                ``?<redacted>``.
         """
         params = {"o": str(organisation_id), "path": path, "p": str(page), "s": str(size)}
-        return FilesPagedResult(**self._make_request("GET", "", params=params))
+        # `is not None`, never truthiness: "" is a filter the server must see.
+        if prefix is not None:
+            params["prefix"] = prefix
+        if name is not None:
+            params["name"] = name
+        with _query_redaction(prefix is not None or name is not None):
+            body = self._make_request("GET", "", params=params)
+        return FilesPagedResult(**body)
 
     def signed_url(self, file_id: str, organisation_id: int, expires: int | None = None) -> SignedUrlResponse:
         """Get a temporary signed download URL for a file.
