@@ -230,7 +230,7 @@
           "id": "phase-4-task-2",
           "name": "Re-run the full test plan",
           "description": "Re-run TS-01..TS-12 with mypy strict, black, bandit and coverage against the finished feature and close any traceability gap.",
-          "status": "doing",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_files_client.py",
             "agency_sdk/delegates/files_client.py"
@@ -248,13 +248,14 @@
             "TS-10",
             "TS-11",
             "TS-12"
-          ]
+          ],
+          "commit_sha": "5124bec"
         },
         {
           "id": "phase-4-task-3",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md.",
-          "status": "backlog",
+          "status": "doing",
           "files": []
         }
       ]
