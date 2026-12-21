@@ -27,7 +27,7 @@
           "id": "phase-1-task-2",
           "name": "Execute test scenario TS-01",
           "description": "Run TS-01 against the unmodified client and confirm it is green before any source change.",
-          "status": "doing",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_files_client.py"
           ],
@@ -36,13 +36,14 @@
           ],
           "depends_on": [
             "phase-1-task-1"
-          ]
+          ],
+          "commit_sha": "f0a83ff"
         },
         {
           "id": "phase-1-task-3",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md.",
-          "status": "backlog",
+          "status": "doing",
           "files": []
         }
       ]
