@@ -70,19 +70,20 @@
           "id": "phase-2-task-2",
           "name": "Implement prefix and name on list()",
           "description": "Append prefix and name (str | None, default None) to AgencyFilesClient.list and add each to params only when it is not None.",
-          "status": "doing",
+          "status": "done",
           "files": [
             "agency_sdk/delegates/files_client.py"
           ],
           "depends_on": [
             "phase-2-task-1"
-          ]
+          ],
+          "commit_sha": "b4ebb76"
         },
         {
           "id": "phase-2-task-3",
           "name": "Execute test scenarios TS-02..TS-08, TS-10",
           "description": "Run the phase's scenarios plus TS-01 and the existing suite, and confirm all pass.",
-          "status": "backlog",
+          "status": "doing",
           "files": [
             "agency_sdk/test/test_files_client.py"
           ],
