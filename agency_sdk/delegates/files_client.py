@@ -10,11 +10,13 @@ they never appear in exception messages, log lines or ``repr``.
 """
 
 import contextlib
+import contextvars
 import logging
 import mimetypes
 import re
+import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -51,6 +53,65 @@ _Steps = list[_Step]
 _Entries = list[FileEntry]
 _PartNumbers = list[int]
 _Multipart = list[tuple[str, tuple[str, BinaryIO, str | None]]]
+
+#: urllib3 loggers whose records can carry a request URL with its query string.
+_REDACTED_LOGGERS = ("urllib3.connectionpool", "urllib3.util.retry", "urllib3.poolmanager")
+#: A query runs to the next whitespace or double quote (urllib3's request line quotes ``"GET /path?q HTTP/1.1"``).
+_QUERY_RE = re.compile(r'\?[^\s"]*')
+_REDACTED = "<redacted>"
+#: How many filtered ``list()`` calls are in flight in the current context (thread or asyncio task).
+_QUERY_REDACTION_DEPTH: contextvars.ContextVar[int] = contextvars.ContextVar(
+    "agency_sdk_files_query_redaction_depth", default=0
+)
+_INSTALL_LOCK = threading.Lock()
+
+
+class _QueryRedactionFilter(logging.Filter):
+    """Strips query strings from urllib3 records emitted during a filtered ``list()`` call.
+
+    Inert outside such a call: the record passes through untouched. It never drops a record
+    and never touches levels, handlers or propagation, so the caller's logging setup is unchanged.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if _QUERY_REDACTION_DEPTH.get() > 0:
+            record.msg = _redact_query(record)
+            # Formatting is frozen here so a later handler cannot re-render the query from args.
+            record.args = ()
+        return True
+
+
+def _redact_query(record: logging.LogRecord) -> str:
+    try:
+        return _QUERY_RE.sub(f"?{_REDACTED}", record.getMessage())
+    except Exception:
+        # Fail closed: a record we cannot format may still hold the query in its args.
+        return _REDACTED
+
+
+def _install_query_redaction() -> None:
+    """Attach the filter to each urllib3 logger exactly once; it is never removed (calls may be in flight)."""
+    with _INSTALL_LOCK:
+        for name in _REDACTED_LOGGERS:
+            target = logging.getLogger(name)
+            if not any(isinstance(f, _QueryRedactionFilter) for f in target.filters):
+                target.addFilter(_QueryRedactionFilter())
+
+
+@contextlib.contextmanager
+def _query_redaction(active: bool) -> Iterator[None]:
+    """Mark the current context as inside a filtered call for the duration of the block."""
+    if not active:
+        yield
+        return
+    token = _QUERY_REDACTION_DEPTH.set(_QUERY_REDACTION_DEPTH.get() + 1)
+    try:
+        yield
+    finally:
+        _QUERY_REDACTION_DEPTH.reset(token)
+
+
+_install_query_redaction()
 
 
 def _error_obj(response: requests.Response | None) -> dict[str, Any]:
@@ -161,7 +222,9 @@ class AgencyFilesClient(BaseDelegateClient):
             params["prefix"] = prefix
         if name is not None:
             params["name"] = name
-        return FilesPagedResult(**self._make_request("GET", "", params=params))
+        with _query_redaction(prefix is not None or name is not None):
+            body = self._make_request("GET", "", params=params)
+        return FilesPagedResult(**body)
 
     def signed_url(self, file_id: str, organisation_id: int, expires: int | None = None) -> SignedUrlResponse:
         """Get a temporary signed download URL for a file.
