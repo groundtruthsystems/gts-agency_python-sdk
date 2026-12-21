@@ -106,7 +106,12 @@ flowchart LR
 - `test_files_client.py`: compatibility snapshot first, then wire, literal, empty, error and logging tests.
 - `README.md` Files section (usage + caller log guidance), `docs/files_storage_flows.md`, `CHANGE_LOG.md`, `pyproject.toml` (minor bump).
 - Unchanged: `BaseDelegateClient`, DTOs, error types, other delegates, dependencies.
-- Merge gated on the solution's §4.4 reconciliation record (FR-13/AC-09 met by extending `list`); release gated on C1 deployed and the release canary — a check against deployed comand defined in the solution design §5, outside this repo.
+- Merge gated on the solution's §4.4 reconciliation record (FR-13/AC-09 met by extending `list`), still open: the operator answers it separately.
+- Release gate for 0.1.0, all open; no tag, publish or PyPI upload before every item is closed:
+  1. gts-agency deployed with C1, and the release canary passed (a check against deployed comand, solution design §5, outside this repo);
+  2. manual verification pending: `python examples/verify_filters.py` against that deployment exits 0 (deferred by the operator, request 01MACYF52TQ8SH3PA5R9F0H2HW, because C1 is not yet deployed);
+  3. OQ-1, OQ-2, OQ-3 and Q5 closed (OQ-3 is docs-only here);
+  4. the §4.4 requirements reconciliation recorded.
 
 ## Open Questions for Refinement
 

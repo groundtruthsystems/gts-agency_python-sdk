@@ -143,7 +143,7 @@
           ],
           "request": {
             "request_id": "01MACXPNQCWC1HRZYZR3VD6V6W",
-            "status": "open",
+            "status": "resolved",
             "raised_at": "2026-12-21T18:26:58Z"
           },
           "commit_sha": "dcc415f"
@@ -204,7 +204,7 @@
       ],
       "request": {
         "request_id": "01MACXXP6QPZ2C9YCA95VENP0Q",
-        "status": "open",
+        "status": "resolved",
         "raised_at": "2026-12-21T18:30:48Z"
       },
       "checkpoint_sha": "d2fe79e"
@@ -254,12 +254,14 @@
         {
           "id": "phase-4-task-3",
           "name": "Phase verification & checkpoint",
-          "description": "Per workflow.md.",
+          "description": "Per workflow.md; checkpoint on the automated evidence (TS-01..TS-12 at 41f61ef) and commit examples/verify_filters.py as the pending manual release check (operator answer 01MACYF52TQ8SH3PA5R9F0H2HW).",
           "status": "doing",
-          "files": [],
+          "files": [
+            "examples/verify_filters.py"
+          ],
           "request": {
             "request_id": "01MACYF52TQ8SH3PA5R9F0H2HW",
-            "status": "open",
+            "status": "resolved",
             "raised_at": "2026-12-21T18:40:20Z"
           }
         }
