@@ -83,7 +83,7 @@
           "id": "phase-2-task-3",
           "name": "Execute test scenarios TS-02..TS-08, TS-10",
           "description": "Run the phase's scenarios plus TS-01 and the existing suite, and confirm all pass.",
-          "status": "doing",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_files_client.py"
           ],
@@ -99,13 +99,14 @@
           ],
           "depends_on": [
             "phase-2-task-2"
-          ]
+          ],
+          "commit_sha": "12f7f21"
         },
         {
           "id": "phase-2-task-4",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md.",
-          "status": "backlog",
+          "status": "doing",
           "files": []
         }
       ]
