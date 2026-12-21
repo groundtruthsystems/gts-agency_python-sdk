@@ -116,7 +116,7 @@
     {
       "id": "phase-3",
       "name": "Log redaction and documentation",
-      "status": "doing",
+      "status": "done",
       "blocked_reason": null,
       "tasks": [
         {
@@ -197,15 +197,17 @@
           "id": "phase-3-task-6",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md.",
-          "status": "doing",
-          "files": []
+          "status": "done",
+          "files": [],
+          "commit_sha": "d2fe79e"
         }
       ],
       "request": {
         "request_id": "01MACXXP6QPZ2C9YCA95VENP0Q",
         "status": "open",
         "raised_at": "2026-12-21T18:30:48Z"
-      }
+      },
+      "checkpoint_sha": "d2fe79e"
     },
     {
       "id": "phase-4",
