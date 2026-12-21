@@ -786,6 +786,50 @@ class TestSignedUrl:
             client.signed_url(file_id="missing", organisation_id=2)
 
 
+def _snapshot(o: str, path: str, p: str, s: str, query: str) -> dict:
+    return {
+        "method": "GET",
+        "url": "http://cp.test/api/files",
+        "kwargs": {
+            "headers": {"Authorization": "Bearer test-token", "Content-Type": "application/json"},
+            "json": None,
+            "params": {"o": o, "path": path, "p": p, "s": s},
+            "timeout": 30,
+        },
+        "prepared_url": f"http://cp.test/api/files?{query}",
+    }
+
+
+# Recorded from the client BEFORE prefix/name were added; must stay byte-identical afterwards.
+_DEFAULTS_SNAPSHOT = _snapshot("2", "", "0", "50", "o=2&path=&p=0&s=50")
+_PATH_SNAPSHOT = _snapshot("2", "a/", "0", "50", "o=2&path=a%2F&p=0&s=50")
+_PAGED_SNAPSHOT = _snapshot("2", "a/", "1", "10", "o=2&path=a%2F&p=1&s=10")
+
+_UNFILTERED_FORMS = [
+    pytest.param((2,), {}, _DEFAULTS_SNAPSHOT, id="positional-defaults"),
+    pytest.param((), {"organisation_id": 2}, _DEFAULTS_SNAPSHOT, id="keyword-defaults"),
+    pytest.param((2, "a/"), {}, _PATH_SNAPSHOT, id="positional-path"),
+    pytest.param((), {"organisation_id": 2, "path": "a/"}, _PATH_SNAPSHOT, id="keyword-path"),
+    pytest.param((2, "a/", 1, 10), {}, _PAGED_SNAPSHOT, id="positional-paged"),
+    pytest.param((), {"organisation_id": 2, "path": "a/", "page": 1, "size": 10}, _PAGED_SNAPSHOT, id="keyword-paged"),
+]
+
+
+class TestListCompatibilitySnapshot:
+    """TS-01: an unfiltered list() sends exactly the request it sent before the filters existed."""
+
+    @pytest.mark.parametrize("args, kwargs, expected", _UNFILTERED_FORMS)
+    def test_unfiltered_request_matches_recorded_snapshot(self, client, stub_requests, args, kwargs, expected):
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(*args, **kwargs)
+
+        (call,) = stub_requests.calls
+        prepared_url = requests.Request("GET", call.url, params=call.kwargs["params"]).prepare().url
+        actual = {"method": call.method, "url": call.url, "kwargs": call.kwargs, "prepared_url": prepared_url}
+        assert actual == expected
+
+
 class TestList:
     def test_list_hits_files_endpoint_with_defaults(self, client, stub_requests):
         stub_requests.queue(json_data=PAGED_JSON)
