@@ -152,20 +152,21 @@
           "id": "phase-3-task-3",
           "name": "Audit HTTP and logging paths",
           "description": "Confirm no SDK code path logs a query-bearing URL or a filter value (handover step 4) and record the result in the task's commit note.",
-          "status": "doing",
+          "status": "done",
           "files": [
             "agency_sdk/delegates/files_client.py",
             "agency_sdk/delegates/base_client.py"
           ],
           "depends_on": [
             "phase-3-task-2"
-          ]
+          ],
+          "commit_sha": "b088960"
         },
         {
           "id": "phase-3-task-4",
           "name": "Document filters and caller log guidance",
           "description": "Update the list docstring, README Files section, docs/files_storage_flows.md and CLAUDE.md with wildcard, literal and empty-vs-omitted semantics and the exception-text residual.",
-          "status": "backlog",
+          "status": "doing",
           "files": [
             "agency_sdk/delegates/files_client.py",
             "README.md",
