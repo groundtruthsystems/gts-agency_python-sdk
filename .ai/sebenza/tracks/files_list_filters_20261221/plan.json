@@ -1,0 +1,231 @@
+{
+  "$schema": "sebenza-plan-v1",
+  "track_id": "files_list_filters_20261221",
+  "phases": [
+    {
+      "id": "phase-1",
+      "name": "Compatibility baseline",
+      "status": "backlog",
+      "blocked_reason": null,
+      "tasks": [
+        {
+          "id": "phase-1-task-1",
+          "name": "Write compatibility snapshot test",
+          "description": "Record today's positional and keyword list() requests (method, URL, headers, params, prepared URL) as a parametrised snapshot that passes on unmodified code.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_files_client.py"
+          ]
+        },
+        {
+          "id": "phase-1-task-2",
+          "name": "Execute test scenario TS-01",
+          "description": "Run TS-01 against the unmodified client and confirm it is green before any source change.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_files_client.py"
+          ],
+          "test_scenarios": [
+            "TS-01"
+          ],
+          "depends_on": [
+            "phase-1-task-1"
+          ]
+        },
+        {
+          "id": "phase-1-task-3",
+          "name": "Phase verification & checkpoint",
+          "description": "Per workflow.md.",
+          "status": "backlog",
+          "files": []
+        }
+      ]
+    },
+    {
+      "id": "phase-2",
+      "name": "Filter parameters",
+      "status": "backlog",
+      "blocked_reason": null,
+      "tasks": [
+        {
+          "id": "phase-2-task-1",
+          "name": "Write tests for prefix/name pass-through",
+          "description": "Add red tests for the signature, wire mapping, verbatim and special-character values, paging, empty result, error status/message and empty-string filters.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_files_client.py"
+          ]
+        },
+        {
+          "id": "phase-2-task-2",
+          "name": "Implement prefix and name on list()",
+          "description": "Append prefix and name (str | None, default None) to AgencyFilesClient.list and add each to params only when it is not None.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/delegates/files_client.py"
+          ],
+          "depends_on": [
+            "phase-2-task-1"
+          ]
+        },
+        {
+          "id": "phase-2-task-3",
+          "name": "Execute test scenarios TS-02..TS-08, TS-10",
+          "description": "Run the phase's scenarios plus TS-01 and the existing suite, and confirm all pass.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_files_client.py"
+          ],
+          "test_scenarios": [
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-10"
+          ],
+          "depends_on": [
+            "phase-2-task-2"
+          ]
+        },
+        {
+          "id": "phase-2-task-4",
+          "name": "Phase verification & checkpoint",
+          "description": "Per workflow.md.",
+          "status": "backlog",
+          "files": []
+        }
+      ]
+    },
+    {
+      "id": "phase-3",
+      "name": "Log redaction and documentation",
+      "status": "backlog",
+      "blocked_reason": null,
+      "tasks": [
+        {
+          "id": "phase-3-task-1",
+          "name": "Write tests for log redaction",
+          "description": "Add red tests that run real requests/urllib3 over a mocked http.client connection at DEBUG, a source guard against log calls, and filter scoping/fail-closed checks.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_files_client.py",
+            "agency_sdk/test/conftest.py"
+          ]
+        },
+        {
+          "id": "phase-3-task-2",
+          "name": "Implement call-scoped urllib3 redaction",
+          "description": "Add a module-level fail-closed redaction filter on the three urllib3 loggers, attached once under a lock and gated by a ContextVar depth that list() raises only when a filter is set.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/delegates/files_client.py"
+          ],
+          "depends_on": [
+            "phase-3-task-1"
+          ]
+        },
+        {
+          "id": "phase-3-task-3",
+          "name": "Audit HTTP and logging paths",
+          "description": "Confirm no SDK code path logs a query-bearing URL or a filter value (handover step 4) and record the result in the task's commit note.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/delegates/files_client.py",
+            "agency_sdk/delegates/base_client.py"
+          ],
+          "depends_on": [
+            "phase-3-task-2"
+          ]
+        },
+        {
+          "id": "phase-3-task-4",
+          "name": "Document filters and caller log guidance",
+          "description": "Update the list docstring, README Files section, docs/files_storage_flows.md and CLAUDE.md with wildcard, literal and empty-vs-omitted semantics and the exception-text residual.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/delegates/files_client.py",
+            "README.md",
+            "docs/files_storage_flows.md",
+            "CLAUDE.md"
+          ]
+        },
+        {
+          "id": "phase-3-task-5",
+          "name": "Execute test scenarios TS-09, TS-11, TS-12",
+          "description": "Run the redaction scenarios with the full suite and confirm all pass.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_files_client.py"
+          ],
+          "test_scenarios": [
+            "TS-09",
+            "TS-11",
+            "TS-12"
+          ],
+          "depends_on": [
+            "phase-3-task-2"
+          ]
+        },
+        {
+          "id": "phase-3-task-6",
+          "name": "Phase verification & checkpoint",
+          "description": "Per workflow.md.",
+          "status": "backlog",
+          "files": []
+        }
+      ]
+    },
+    {
+      "id": "phase-4",
+      "name": "Final verification and release prep",
+      "status": "backlog",
+      "blocked_reason": null,
+      "tasks": [
+        {
+          "id": "phase-4-task-1",
+          "name": "Changelog and version bump",
+          "description": "Add the CHANGE_LOG.md entry for the filters and move pyproject.toml to 0.1.0.",
+          "status": "backlog",
+          "files": [
+            "CHANGE_LOG.md",
+            "pyproject.toml"
+          ]
+        },
+        {
+          "id": "phase-4-task-2",
+          "name": "Re-run the full test plan",
+          "description": "Re-run TS-01..TS-12 with mypy strict, black, bandit and coverage against the finished feature and close any traceability gap.",
+          "status": "backlog",
+          "files": [
+            "agency_sdk/test/test_files_client.py",
+            "agency_sdk/delegates/files_client.py"
+          ],
+          "test_scenarios": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10",
+            "TS-11",
+            "TS-12"
+          ]
+        },
+        {
+          "id": "phase-4-task-3",
+          "name": "Phase verification & checkpoint",
+          "description": "Per workflow.md.",
+          "status": "backlog",
+          "files": []
+        }
+      ]
+    }
+  ]
+}
