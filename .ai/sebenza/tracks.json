@@ -12,7 +12,7 @@
     {
       "track_id": "files_list_filters_20261221",
       "type": "feature",
-      "status": "doing",
+      "status": "blocked",
       "description": "Files list filters (SDK half): optional prefix/name on AgencyFilesClient.list, passed through to GET /api/files.",
       "design_path": "./tracks/files_list_filters_20261221/design.md",
       "test_plan_path": "./tracks/files_list_filters_20261221/test-plan.md",
@@ -30,7 +30,8 @@
         {
           "id": "phase-3",
           "name": "Log redaction and documentation",
-          "status": "backlog"
+          "status": "blocked",
+          "blocked_reason": "Waiting on operator request 01MACXPNQCWC1HRZYZR3VD6V6W: keep, make opt-in, or remove the urllib3 redaction filter (inbox advisor point 3 vs handover \u00a73)."
         },
         {
           "id": "phase-4",
@@ -44,7 +45,7 @@
         "percentage": 44
       },
       "created_at": "2026-12-21T16:58:28Z",
-      "updated_at": "2026-12-21T18:30:26Z",
+      "updated_at": "2026-12-21T18:30:42Z",
       "origin": {
         "inbox_item_id": "01M99RFXT9VE1CT1KRX2XGYTMX",
         "worktree": "gts-agency-python-sdk-ab7891",
