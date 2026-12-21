@@ -4,12 +4,16 @@ Every test asserts the exact wire contract (URL, query params, headers, body)
 verified against gts-agency-control/src/handler/files.rs.
 """
 
+import inspect
+import logging
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
 
 from agency_sdk.delegates.files_client import AgencyFilesClient, FilesUploadError
+from agency_sdk.delegates.files_dto import FilesPagedResult
 from agency_sdk.test.test_files_dto import FILE_ENTRY_JSON, FOLDER_ENTRY_JSON
 
 PAGED_JSON = {
@@ -852,3 +856,150 @@ class TestList:
 
         params = stub_requests.calls[0].kwargs["params"]
         assert params == {"o": "9", "path": "guidelines/2026", "p": "3", "s": "5"}
+
+
+_OMITTED = object()
+_FILTER_STATES = [pytest.param(_OMITTED, id="omitted"), pytest.param("", id="empty"), pytest.param("set*", id="set")]
+_BASE_PARAMS = {"o": "2", "path": "", "p": "0", "s": "50"}
+# An alphanumeric marker survives requests' percent-encoding unchanged, so a scan for it cannot pass vacuously.
+_MARKER = "ZZMARK7Q"
+
+
+def _query(call) -> dict[str, list[str]]:
+    prepared = requests.Request("GET", call.url, params=call.kwargs["params"]).prepare().url
+    return parse_qs(urlsplit(prepared).query, keep_blank_values=True)
+
+
+def _filter_kwargs(prefix=_OMITTED, name=_OMITTED) -> dict:
+    return {k: v for k, v in (("prefix", prefix), ("name", name)) if v is not _OMITTED}
+
+
+class TestListFilters:
+    """prefix/name are passed through to GET /api/files unchanged (contract C1, comand owns matching)."""
+
+    def test_signature_keeps_existing_params_and_appends_filters(self):
+        """TS-02."""
+        params = list(inspect.signature(AgencyFilesClient.list).parameters.values())
+
+        assert [(p.name, p.default) for p in params] == [
+            ("self", inspect.Parameter.empty),
+            ("organisation_id", inspect.Parameter.empty),
+            ("path", ""),
+            ("page", 0),
+            ("size", 50),
+            ("prefix", None),
+            ("name", None),
+        ]
+
+    @pytest.mark.parametrize("prefix", _FILTER_STATES)
+    @pytest.mark.parametrize("name", _FILTER_STATES)
+    def test_each_filter_is_sent_only_when_not_none(self, client, stub_requests, prefix, name):
+        """TS-03: omitted -> key absent, "" -> key present and empty, value -> key present and exact."""
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(2, **_filter_kwargs(prefix, name))
+
+        call = stub_requests.calls[0]
+        expected = {**_BASE_PARAMS, **_filter_kwargs(prefix, name)}
+        assert call.kwargs["params"] == expected
+        assert _query(call) == {k: [v] for k, v in expected.items()}
+
+    def test_explicit_none_is_the_same_as_omitted(self, client, stub_requests):
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(2, prefix=None, name=None)
+
+        assert stub_requests.calls[0].kwargs["params"] == _BASE_PARAMS
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            pytest.param({"prefix": "a/b/"}, id="prefix"),
+            pytest.param({"name": "*.json"}, id="name-suffix-wildcard"),
+            pytest.param({"name": "hello*.json"}, id="name-infix-wildcard"),
+            pytest.param({"name": "hello.json"}, id="name-exact"),
+            pytest.param({"prefix": "a/b/", "name": "*.json"}, id="both"),
+        ],
+    )
+    def test_acceptance_examples_are_sent_verbatim(self, client, stub_requests, kwargs):
+        """TS-04: the note's examples; matching itself is comand's (C1) and proven server-side."""
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(2, **kwargs)
+
+        assert stub_requests.calls[0].kwargs["params"] == {**_BASE_PARAMS, **kwargs}
+
+    @pytest.mark.parametrize(
+        "value",
+        ["*", "?", "[", ".", "+", "!", "%", "_", "/", "..", "%41", "/leading", "has space", " both ", "MiXeD.Case"],
+    )
+    def test_special_characters_round_trip_literally(self, client, stub_requests, value):
+        """TS-05: no trimming, case folding, escaping or double decoding."""
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(2, prefix=value, name=value)
+
+        call = stub_requests.calls[0]
+        assert call.kwargs["params"]["prefix"] is value
+        assert call.kwargs["params"]["name"] is value
+        query = _query(call)
+        assert query["prefix"] == [value]
+        assert query["name"] == [value]
+
+    def test_paging_keeps_filters_and_returns_each_page_unmodified(self, client, stub_requests):
+        """TS-06."""
+        pages = [
+            {"page": {"page": n, "size": 1, "total": 3}, "items": [item]}
+            for n, item in enumerate([FILE_ENTRY_JSON, FOLDER_ENTRY_JSON, FILE_ENTRY_JSON])
+        ]
+        for body in pages:
+            stub_requests.queue(json_data=body)
+
+        results = [client.list(2, "docs/", page=n, size=1, prefix="r", name="*.pdf") for n in range(3)]
+
+        for n, (call, result) in enumerate(zip(stub_requests.calls, results)):
+            assert call.kwargs["params"] == {
+                "o": "2",
+                "path": "docs/",
+                "p": str(n),
+                "s": "1",
+                "prefix": "r",
+                "name": "*.pdf",
+            }
+            assert result == FilesPagedResult(**pages[n])
+
+    def test_no_match_returns_empty_page(self, client, stub_requests):
+        """TS-07."""
+        stub_requests.queue(json_data={"page": {"page": 0, "size": 50, "total": 0}, "items": []})
+
+        result = client.list(2, prefix="nothing/", name="*.none")
+
+        assert result.items == []
+        assert result.page.total == 0
+
+    @pytest.mark.parametrize("status", [400, 403])
+    def test_rejection_raises_http_error_without_filter_values(self, client, stub_requests, caplog, status):
+        """TS-08: the existing error path; SDK-created text and records never carry a filter value."""
+        stub_requests.queue(json_data={"message": "rejected"}, status_code=status)
+        caplog.set_level(logging.DEBUG)
+
+        with pytest.raises(requests.HTTPError) as excinfo:
+            client.list(2, prefix=f"{_MARKER}/", name=f"{_MARKER}*")
+
+        assert excinfo.value.response.status_code == status
+        assert _MARKER not in str(excinfo.value)
+        assert _MARKER not in repr(excinfo.value.args)
+        sdk_records = [r for r in caplog.records if r.name.startswith("agency_sdk")]
+        assert all(_MARKER not in r.getMessage() for r in sdk_records)
+
+    def test_empty_strings_are_sent_as_present_empty_keys(self, client, stub_requests):
+        """TS-10: "" is a filter, not an omission (no truthiness test)."""
+        stub_requests.queue(json_data=PAGED_JSON)
+
+        client.list(2, prefix="", name="")
+
+        call = stub_requests.calls[0]
+        assert call.kwargs["params"]["prefix"] == ""
+        assert call.kwargs["params"]["name"] == ""
+        assert _query(call)["prefix"] == [""]
+        assert _query(call)["name"] == [""]
