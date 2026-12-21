@@ -6,7 +6,7 @@
   "updated_at": "2026-12-21T17:23:22Z",
   "description": "Files list filters (SDK half): optional prefix and name keyword arguments on AgencyFilesClient.list, passed through unchanged to comand's GET /api/files (contract C1).",
   "design_approved": {
-    "at": "2026-12-21T17:22:16Z",
+    "at": "2026-12-21T18:26:47Z",
     "request_id": "01MACSYE6R0XDNEVZTE214RN9F",
     "design_hash": "19e55255edf87cb9089128444af1734ccb978d48927eba8177169007a976d62f"
   }

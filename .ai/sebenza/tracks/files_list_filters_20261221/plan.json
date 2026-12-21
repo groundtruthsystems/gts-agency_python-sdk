@@ -5,23 +5,29 @@
     {
       "id": "phase-1",
       "name": "Compatibility baseline",
-      "status": "backlog",
+      "status": "doing",
       "blocked_reason": null,
       "tasks": [
         {
           "id": "phase-1-task-1",
           "name": "Write compatibility snapshot test",
           "description": "Record today's positional and keyword list() requests (method, URL, headers, params, prepared URL) as a parametrised snapshot that passes on unmodified code.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_files_client.py"
-          ]
+          ],
+          "request": {
+            "request_id": "01MACT2EK1SSHQTES96BASWZJA",
+            "status": "resolved",
+            "raised_at": "2026-12-21T17:23:30Z"
+          },
+          "commit_sha": "e8e45f7"
         },
         {
           "id": "phase-1-task-2",
           "name": "Execute test scenario TS-01",
           "description": "Run TS-01 against the unmodified client and confirm it is green before any source change.",
-          "status": "backlog",
+          "status": "doing",
           "files": [
             "agency_sdk/test/test_files_client.py"
           ],
@@ -125,7 +131,12 @@
           ],
           "depends_on": [
             "phase-3-task-1"
-          ]
+          ],
+          "request": {
+            "request_id": "01MACXPNQCWC1HRZYZR3VD6V6W",
+            "status": "open",
+            "raised_at": "2026-12-21T18:26:58Z"
+          }
         },
         {
           "id": "phase-3-task-3",
