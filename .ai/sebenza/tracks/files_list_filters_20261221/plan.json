@@ -134,7 +134,7 @@
           "id": "phase-3-task-2",
           "name": "Implement call-scoped urllib3 redaction",
           "description": "Add a module-level fail-closed redaction filter on the three urllib3 loggers, attached once under a lock and gated by a ContextVar depth that list() raises only when a filter is set.",
-          "status": "doing",
+          "status": "done",
           "files": [
             "agency_sdk/delegates/files_client.py"
           ],
@@ -145,13 +145,14 @@
             "request_id": "01MACXPNQCWC1HRZYZR3VD6V6W",
             "status": "open",
             "raised_at": "2026-12-21T18:26:58Z"
-          }
+          },
+          "commit_sha": "dcc415f"
         },
         {
           "id": "phase-3-task-3",
           "name": "Audit HTTP and logging paths",
           "description": "Confirm no SDK code path logs a query-bearing URL or a filter value (handover step 4) and record the result in the task's commit note.",
-          "status": "backlog",
+          "status": "doing",
           "files": [
             "agency_sdk/delegates/files_client.py",
             "agency_sdk/delegates/base_client.py"
