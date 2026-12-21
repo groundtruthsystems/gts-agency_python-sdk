@@ -53,23 +53,24 @@
     {
       "id": "phase-2",
       "name": "Filter parameters",
-      "status": "backlog",
+      "status": "doing",
       "blocked_reason": null,
       "tasks": [
         {
           "id": "phase-2-task-1",
           "name": "Write tests for prefix/name pass-through",
           "description": "Add red tests for the signature, wire mapping, verbatim and special-character values, paging, empty result, error status/message and empty-string filters.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_files_client.py"
-          ]
+          ],
+          "commit_sha": "8e14984"
         },
         {
           "id": "phase-2-task-2",
           "name": "Implement prefix and name on list()",
           "description": "Append prefix and name (str | None, default None) to AgencyFilesClient.list and add each to params only when it is not None.",
-          "status": "backlog",
+          "status": "doing",
           "files": [
             "agency_sdk/delegates/files_client.py"
           ],
