@@ -136,7 +136,15 @@ class AgencyFilesClient(BaseDelegateClient):
         self.max_retries = max_retries
         self.retry_base_delay = retry_base_delay
 
-    def list(self, organisation_id: int, path: str = "", page: int = 0, size: int = 50) -> FilesPagedResult:
+    def list(
+        self,
+        organisation_id: int,
+        path: str = "",
+        page: int = 0,
+        size: int = 50,
+        prefix: str | None = None,
+        name: str | None = None,
+    ) -> FilesPagedResult:
         """List files and folders at a logical path (folders first, paginated).
 
         Args:
@@ -144,8 +152,15 @@ class AgencyFilesClient(BaseDelegateClient):
             path: Directory path to list (default: root, "").
             page: Zero-indexed page number.
             size: Page size (server default 50).
+            prefix: Optional path-prefix filter, sent unchanged; ``None`` omits it, ``""`` is sent.
+            name: Optional name filter, sent unchanged; ``None`` omits it, ``""`` is sent.
         """
         params = {"o": str(organisation_id), "path": path, "p": str(page), "s": str(size)}
+        # `is not None`, never truthiness: "" is a filter the server must see.
+        if prefix is not None:
+            params["prefix"] = prefix
+        if name is not None:
+            params["name"] = name
         return FilesPagedResult(**self._make_request("GET", "", params=params))
 
     def signed_url(self, file_id: str, organisation_id: int, expires: int | None = None) -> SignedUrlResponse:
