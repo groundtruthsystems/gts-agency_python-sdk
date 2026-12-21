@@ -179,7 +179,7 @@
           "id": "phase-3-task-5",
           "name": "Execute test scenarios TS-09, TS-11, TS-12",
           "description": "Run the redaction scenarios with the full suite and confirm all pass.",
-          "status": "doing",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_files_client.py"
           ],
@@ -190,13 +190,14 @@
           ],
           "depends_on": [
             "phase-3-task-2"
-          ]
+          ],
+          "commit_sha": "d003677"
         },
         {
           "id": "phase-3-task-6",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md.",
-          "status": "backlog",
+          "status": "doing",
           "files": []
         }
       ],
