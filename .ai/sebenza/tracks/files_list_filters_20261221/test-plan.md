@@ -40,7 +40,7 @@ gate) and performance are out of scope.
 | TS-09 | T6, threat I (SDK + urllib3 log/repr) | Unit | P0 | Real `requests`/urllib3 over a mocked `http.client` connection; alphanumeric marker filters (survive encoding unchanged, so the scan cannot pass vacuously); `caplog` DEBUG on root; 200, 400 and a forced connection error (retry line); no record or result `repr` holds the marker | `caplog` scan |
 | TS-10 | data risk 1 (truthiness), UC-01a | Unit | P0 | `prefix=""`, `name=""`; listed; both keys present in dict and prepared query | params contain empty keys |
 | TS-11 | threat I (future logging), sec Decision 5 | Unit | P1 | Source of `AgencyFilesClient.list` and `base_client.py`; inspected; no log-emitting (`.debug/.info/.warning/.error/.exception`) or `print` call | `inspect.getsource` scan |
-| TS-12 | sec Decision 4, app risk 4 | Unit | P0 | Two threads in filtered calls, one exits early; the other's records stay redacted; an unfiltered thread's record is untouched; counter is 0 after success and error; a failing redaction yields `<redacted>` | thread + counter + fail-closed checks |
+| TS-12 | sec Decision 4, app risk 4; operator answer 01MACXPNQCWC1HRZYZR3VD6V6W | Unit | P0 | Two threads in filtered calls, one exits early; the other's records stay redacted; an unfiltered thread's record is untouched; the same for asyncio tasks; counter is 0 after success, HTTP error and transport error; outside filtered calls `msg`/`args` are unchanged by identity; when redacting, `msg` holds the redacted text and `args == ()`; the filter is installed once per logger; a failing redaction yields `<redacted>` | thread + counter + fail-closed checks |
 
 ## Traceability
 

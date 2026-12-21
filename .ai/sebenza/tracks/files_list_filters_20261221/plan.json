@@ -116,24 +116,25 @@
     {
       "id": "phase-3",
       "name": "Log redaction and documentation",
-      "status": "blocked",
-      "blocked_reason": "Waiting on operator request 01MACXPNQCWC1HRZYZR3VD6V6W: keep, make opt-in, or remove the urllib3 redaction filter (inbox advisor point 3 vs handover §3).",
+      "status": "doing",
+      "blocked_reason": null,
       "tasks": [
         {
           "id": "phase-3-task-1",
           "name": "Write tests for log redaction",
           "description": "Add red tests that run real requests/urllib3 over a mocked http.client connection at DEBUG, a source guard against log calls, and filter scoping/fail-closed checks.",
-          "status": "backlog",
+          "status": "done",
           "files": [
             "agency_sdk/test/test_files_client.py",
             "agency_sdk/test/conftest.py"
-          ]
+          ],
+          "commit_sha": "2cb6433"
         },
         {
           "id": "phase-3-task-2",
           "name": "Implement call-scoped urllib3 redaction",
           "description": "Add a module-level fail-closed redaction filter on the three urllib3 loggers, attached once under a lock and gated by a ContextVar depth that list() raises only when a filter is set.",
-          "status": "blocked",
+          "status": "doing",
           "files": [
             "agency_sdk/delegates/files_client.py"
           ],
@@ -144,8 +145,7 @@
             "request_id": "01MACXPNQCWC1HRZYZR3VD6V6W",
             "status": "open",
             "raised_at": "2026-12-21T18:26:58Z"
-          },
-          "blocked_reason": "Waiting on operator request 01MACXPNQCWC1HRZYZR3VD6V6W: keep, make opt-in, or remove the urllib3 redaction filter (inbox advisor point 3 vs handover §3)."
+          }
         },
         {
           "id": "phase-3-task-3",
