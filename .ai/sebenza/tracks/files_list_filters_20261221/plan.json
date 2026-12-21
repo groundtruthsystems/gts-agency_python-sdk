@@ -53,7 +53,7 @@
     {
       "id": "phase-2",
       "name": "Filter parameters",
-      "status": "doing",
+      "status": "done",
       "blocked_reason": null,
       "tasks": [
         {
@@ -106,10 +106,12 @@
           "id": "phase-2-task-4",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md.",
-          "status": "doing",
-          "files": []
+          "status": "done",
+          "files": [],
+          "commit_sha": "49fd5f5"
         }
-      ]
+      ],
+      "checkpoint_sha": "49fd5f5"
     },
     {
       "id": "phase-3",
