@@ -212,7 +212,7 @@
     {
       "id": "phase-4",
       "name": "Final verification and release prep",
-      "status": "doing",
+      "status": "done",
       "blocked_reason": null,
       "tasks": [
         {
@@ -255,7 +255,7 @@
           "id": "phase-4-task-3",
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md; checkpoint on the automated evidence (TS-01..TS-12 at 41f61ef) and commit examples/verify_filters.py as the pending manual release check (operator answer 01MACYF52TQ8SH3PA5R9F0H2HW).",
-          "status": "doing",
+          "status": "done",
           "files": [
             "examples/verify_filters.py"
           ],
@@ -263,9 +263,11 @@
             "request_id": "01MACYF52TQ8SH3PA5R9F0H2HW",
             "status": "resolved",
             "raised_at": "2026-12-21T18:40:20Z"
-          }
+          },
+          "commit_sha": "000a02d"
         }
-      ]
+      ],
+      "checkpoint_sha": "000a02d"
     }
   ]
 }
