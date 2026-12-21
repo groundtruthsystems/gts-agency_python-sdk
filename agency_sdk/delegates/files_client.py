@@ -208,13 +208,32 @@ class AgencyFilesClient(BaseDelegateClient):
     ) -> FilesPagedResult:
         """List files and folders at a logical path (folders first, paginated).
 
+        Filtering, authorisation and paging are done by the server; the SDK sends ``prefix`` and
+        ``name`` exactly as given (no trimming, case folding, escaping or glob conversion) and
+        validates nothing. ``None`` leaves a filter out; ``""`` is a real filter and is sent.
+        Paging applies to the filtered result set.
+
         Args:
             organisation_id: The organisation ID.
             path: Directory path to list (default: root, "").
             page: Zero-indexed page number.
             size: Page size (server default 50).
-            prefix: Optional path-prefix filter, sent unchanged; ``None`` omits it, ``""`` is sent.
-            name: Optional name filter, sent unchanged; ``None`` omits it, ``""`` is sent.
+            prefix: Only entries whose full path starts with this value (literal, case-sensitive),
+                e.g. ``"a/b/"``. ``prefix=""`` matches every descendant.
+            name: Whole-name match on each file and folder name; ``*`` matches any run of
+                characters, including none, and every other character is literal, e.g.
+                ``"*.json"`` or ``"hello*.json"``. Without ``*`` it matches that exact name;
+                ``name=""`` matches only an empty name.
+
+        Returns:
+            The page of matching entries; no match gives an empty ``items`` list, not an error.
+
+        Raises:
+            requests.HTTPError: Unchanged from the server, e.g. 400 ``invalid parameter: name`` for
+                a value it rejects, or 403. Its text and ``request.url`` include the query string, so
+                filter values can appear there: log the exception type and status, not ``str(exc)``.
+                While a filtered call runs, urllib3's own log lines have their query replaced with
+                ``?<redacted>``.
         """
         params = {"o": str(organisation_id), "path": path, "p": str(page), "s": str(size)}
         # `is not None`, never truthiness: "" is a filter the server must see.

@@ -156,7 +156,17 @@ print(f"Download until {signed.expires_at}: {signed.signed_url}")
 
 # Or download directly (streamed to disk via the signed URL)
 files.download(file_id=file_id, organisation_id=2, target_path="./report.pdf")
+
+# List a folder, optionally filtered by the server. prefix is a literal, case-sensitive
+# starts-with on the full path; name is a whole-name match where * is the only wildcard.
+# Leaving a filter out (None) applies none; "" is a real filter (name="" matches only an empty name).
+page = files.list(organisation_id=2, path="guidelines", prefix="guidelines/2026/", name="*.json")
 ```
+
+Filter values are sent unchanged and may be sensitive: the SDK keeps them out of its own
+messages and redacts the query from urllib3's log lines during a filtered call, but
+`requests.HTTPError` text and `exc.request.url` still contain them, as do URLs you or other
+libraries log. Log the exception type and status, not `str(exc)`.
 
 See [docs/files_storage_flows.md](docs/files_storage_flows.md) for the full
 upload/download architecture.
