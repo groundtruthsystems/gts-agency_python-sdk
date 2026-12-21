@@ -166,19 +166,20 @@
           "id": "phase-3-task-4",
           "name": "Document filters and caller log guidance",
           "description": "Update the list docstring, README Files section, docs/files_storage_flows.md and CLAUDE.md with wildcard, literal and empty-vs-omitted semantics and the exception-text residual.",
-          "status": "doing",
+          "status": "done",
           "files": [
             "agency_sdk/delegates/files_client.py",
             "README.md",
             "docs/files_storage_flows.md",
             "CLAUDE.md"
-          ]
+          ],
+          "commit_sha": "0e2f71f"
         },
         {
           "id": "phase-3-task-5",
           "name": "Execute test scenarios TS-09, TS-11, TS-12",
           "description": "Run the redaction scenarios with the full suite and confirm all pass.",
-          "status": "backlog",
+          "status": "doing",
           "files": [
             "agency_sdk/test/test_files_client.py"
           ],
