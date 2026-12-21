@@ -256,7 +256,12 @@
           "name": "Phase verification & checkpoint",
           "description": "Per workflow.md.",
           "status": "doing",
-          "files": []
+          "files": [],
+          "request": {
+            "request_id": "01MACYF52TQ8SH3PA5R9F0H2HW",
+            "status": "open",
+            "raised_at": "2026-12-21T18:40:20Z"
+          }
         }
       ]
     }
